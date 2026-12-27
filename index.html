@@ -1,0 +1,2697 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>WCT 競技鬼抓人 | World Chase Tag 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+            color: #f8fafc;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .broadcast-panel {
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 6, 23, 0.96) 100%);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+        .btn-sport {
+            transition: transform 0.1s ease, filter 0.15s ease, background-color 0.15s ease;
+        }
+        .btn-sport:active {
+            transform: scale(0.96);
+        }
+        .touch-zone {
+            touch-action: none;
+        }
+        .touch-btn-active {
+            transform: scale(0.92);
+            filter: brightness(1.18);
+        }
+        @keyframes urgentPulse {
+            0%, 100% { transform: scale(1); text-shadow: 0 0 12px rgba(239, 68, 68, 0.8); }
+            50% { transform: scale(1.08); text-shadow: 0 0 24px rgba(239, 68, 68, 1); }
+        }
+        .timer-urgent {
+            color: #f87171 !important;
+            animation: urgentPulse 0.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start px-2.5 py-3 sm:py-4 gap-2.5">
+
+    <!-- 1. 頂部電競轉播計分板 -->
+    <header class="w-full max-w-[940px] broadcast-panel rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3">
+        <div class="grid grid-cols-12 items-center gap-2">
+            <!-- 左側：玩家 / 房主資訊 (固定青藍色) -->
+            <div class="col-span-4 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                        <span id="playerNameLabel" class="font-black text-sm sm:text-base tracking-wide text-cyan-300">你</span>
+                        <span id="playerMemberBadge" class="text-[11px] font-black px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 border border-cyan-400/50">#1</span>
+                        <span id="playerRoleBadge" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">🛡️ 防守</span>
+                    </div>
+                    <span id="playerScoreText" class="text-2xl sm:text-3xl font-black text-cyan-300 tabular-nums">0</span>
+                </div>
+                <!-- 即時耐力條 + 疲勞上限刻度 -->
+                <div class="relative h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80">
+                    <div id="playerStaminaBar" class="h-full bg-gradient-to-r from-cyan-500 to-sky-300 transition-all duration-75" style="width: 100%"></div>
+                    <div id="playerMaxCapLine" class="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-[0_0_6px_#fff]" style="left: 100%"></div>
+                    <div id="playerFatigueMask" class="absolute top-0 bottom-0 right-0 bg-red-950/80 border-l border-red-400/60" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
+                    <span id="playerStaminaText">體力 100/100</span>
+                    <span id="playerFatigueText" class="text-cyan-400/80">上限 100%</span>
+                </div>
+            </div>
+
+            <!-- 中央：回合數與 20 秒大倒數 -->
+            <div class="col-span-4 flex flex-col items-center justify-center text-center">
+                <div id="roundBadge" class="text-[10px] sm:text-xs font-black tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-200 mb-0.5">
+                    ROUND 1 / 10
+                </div>
+                <div id="timerDisplay" class="text-3xl sm:text-5xl font-black tracking-tight tabular-nums text-white leading-none">
+                    20.00
+                </div>
+                <div id="phaseDisplay" class="text-[10px] sm:text-xs font-bold text-amber-300 mt-1 truncate max-w-full">
+                    等待開始
+                </div>
+            </div>
+
+            <!-- 右側：AI / 訪客資訊 (固定橘紅色) -->
+            <div class="col-span-4 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-1">
+                    <span id="aiScoreText" class="text-2xl sm:text-3xl font-black text-orange-400 tabular-nums">0</span>
+                    <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                        <span id="aiRoleBadge" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">⚡ 攻擊</span>
+                        <span id="aiMemberBadge" class="text-[11px] font-black px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-200 border border-orange-400/50">#1</span>
+                        <span id="aiNameLabel" class="font-black text-sm sm:text-base tracking-wide text-orange-400">AI</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316]"></span>
+                    </div>
+                </div>
+                <div class="relative h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80">
+                    <div id="aiStaminaBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-75" style="width: 100%"></div>
+                    <div id="aiMaxCapLine" class="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-[0_0_6px_#fff]" style="left: 100%"></div>
+                    <div id="aiFatigueMask" class="absolute top-0 bottom-0 right-0 bg-red-950/80 border-l border-red-400/60" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
+                    <span id="aiFatigueText" class="text-orange-400/80">上限 100%</span>
+                    <span id="aiStaminaText">體力 100/100</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. 常駐直接顯示：2 列分開式出戰順序 & 連連看攻守細箭頭對戰圖 -->
+    <section class="w-full max-w-[940px] broadcast-panel rounded-2xl px-3 py-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="text-xs font-black tracking-wide text-slate-200 flex items-center gap-1.5">
+                <span>📋 出戰順序與對戰連連看</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">箭頭：攻 → 守</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-300">
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-4 h-0.5 bg-white shadow-[0_0_6px_#fff]"></span>當局
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-4 h-0.5 bg-cyan-400"></span><span id="legendCyanText">你勝</span>
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-4 h-0.5 bg-orange-500"></span><span id="legendOrangeText">AI 勝</span>
+                </span>
+                <span class="flex items-center gap-1">
+                    <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">1</span>逃脫得分
+                </span>
+            </div>
+        </div>
+
+        <div class="flex flex-col">
+            <!-- 第一列：青藍隊出戰順序 #1 ~ #5 -->
+            <div class="flex items-center rounded-xl bg-cyan-950/80 border border-cyan-500/40 px-2 py-1.5">
+                <div class="w-14 sm:w-20 shrink-0 flex items-center gap-1.5 font-black text-xs text-cyan-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]"></span>
+                    <span id="rosterPlayerLabel">你</span>
+                </div>
+                <div id="playerRosterRow" class="flex-1 grid grid-cols-5 gap-1 items-center text-center"></div>
+            </div>
+
+            <!-- 中間區域：連連看對戰細箭頭與 1 分圓圈標記 -->
+            <div class="flex items-center">
+                <div class="w-14 sm:w-20 shrink-0 text-[10px] font-bold text-slate-500 text-center">攻 → 守</div>
+                <div id="matchupSvgWrap" class="flex-1 h-[54px] sm:h-[62px] relative">
+                    <svg id="matchupSvg" class="w-full h-full overflow-visible block"></svg>
+                </div>
+            </div>
+
+            <!-- 第二列：橘紅隊出戰順序 #1 ~ #5 -->
+            <div class="flex items-center rounded-xl bg-orange-950/80 border border-orange-500/40 px-2 py-1.5">
+                <div class="w-14 sm:w-20 shrink-0 flex items-center gap-1.5 font-black text-xs text-orange-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_6px_#f97316]"></span>
+                    <span id="rosterAiLabel">AI</span>
+                </div>
+                <div id="aiRosterRow" class="flex-1 grid grid-cols-5 gap-1 items-center text-center"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 主體區：左側競技場與手機操作介面 + 右側規則與圖例 -->
+    <main class="w-full max-w-[940px] flex flex-col lg:flex-row items-center lg:items-start justify-center gap-3">
+        <!-- 競技場 + 手機觸控 + 控制列 -->
+        <div class="w-full max-w-[600px] flex flex-col items-center">
+            <!-- 競技場畫布容器 -->
+            <div class="relative w-full aspect-square rounded-2xl overflow-hidden broadcast-panel shadow-2xl">
+                <canvas id="arenaCanvas" width="600" height="600" class="w-full h-full block touch-zone"></canvas>
+
+                <!-- 回合結算浮動橫幅 -->
+                <div id="roundBanner" class="pointer-events-none absolute inset-x-4 top-1/2 -translate-y-1/2 bg-slate-950/92 border border-slate-600/80 rounded-2xl px-4 py-3 text-center opacity-0 transition-opacity duration-200 z-10 shadow-2xl">
+                    <div id="bannerTitle" class="text-lg sm:text-xl font-black text-white">回合結束</div>
+                    <div id="bannerSub" class="text-xs text-slate-300 mt-1">準備進入下一回合...</div>
+                </div>
+
+                <!-- 遊戲開始 / 連線大廳 / 結束 覆蓋層 -->
+                <div id="overlayModal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20 transition-opacity duration-200 overflow-y-auto">
+                    <div class="inline-block px-3 py-1 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-bold tracking-widest mb-1.5">WORLD CHASE TAG 2D</div>
+                    <h1 id="modalTitle" class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-1.5">競技鬼抓人：THE QUAD</h1>
+                    <p id="modalSubtitle" class="text-xs sm:text-sm text-slate-300 max-w-md mb-4 leading-relaxed">
+                        10 回合制、每回合 20 秒極限攻防。<br />
+                        <span class="text-cyan-300 font-semibold">唯有防守逃脫能得分</span>，贏家留場體力上限 -15%，敗方換新隊員！
+                    </p>
+
+                    <!-- 模式切換分頁：單人 AI / 雙人手機連線 -->
+                    <div id="modeTabs" class="w-full max-w-xs grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 mb-3.5">
+                        <button id="tabAiBtn" type="button" class="btn-sport py-2 rounded-lg text-xs font-black bg-orange-500 text-white cursor-pointer">
+                            🤖 單人打 AI
+                        </button>
+                        <button id="tabOnlineBtn" type="button" class="btn-sport py-2 rounded-lg text-xs font-black bg-transparent text-slate-300 hover:bg-slate-800 cursor-pointer">
+                            📱 雙人手機連線
+                        </button>
+                    </div>
+
+                    <!-- 結算統計區 -->
+                    <div id="modalStats" class="hidden w-full max-w-xs bg-slate-900/90 border border-slate-700 rounded-xl p-3 mb-3.5 text-sm">
+                        <div class="flex justify-between py-1 border-b border-slate-800">
+                            <span class="text-slate-400">最終比數</span>
+                            <span id="finalScoreText" class="font-bold text-white">0 : 0</span>
+                        </div>
+                        <div class="flex justify-between py-1">
+                            <span class="text-slate-400">獲勝方式</span>
+                            <span id="finalReasonText" class="font-bold text-amber-400">正規賽勝出</span>
+                        </div>
+                    </div>
+
+                    <!-- 單人 AI 啟動區塊 -->
+                    <div id="aiModePanel" class="w-full max-w-xs flex flex-col items-center gap-2">
+                        <button id="startMatchBtn" type="button" class="btn-sport w-full px-8 py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-400 hover:to-red-400 text-white font-black text-base tracking-wide shadow-lg shadow-orange-600/30 cursor-pointer">
+                            開始對戰
+                        </button>
+                    </div>
+
+                    <!-- 雙人手機連線區塊 (PeerJS 免伺服器 4 碼房號) -->
+                    <div id="onlineModePanel" class="hidden w-full max-w-xs bg-slate-900/90 border border-cyan-500/35 rounded-2xl p-3.5 flex flex-col gap-2.5 text-left">
+                        <!-- 開新房間 -->
+                        <div class="flex flex-col gap-2">
+                            <button id="createRoomBtn" type="button" class="btn-sport w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-sm shadow-lg shadow-cyan-600/25 cursor-pointer">
+                                🏠 建立房間（取得 4 碼房號）
+                            </button>
+                            <div id="roomCodeBox" class="hidden bg-slate-950/90 border border-cyan-400/50 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-[10px] text-slate-400 font-bold">你的房間號碼（你是青藍隊）</div>
+                                    <div id="roomCodeText" class="text-2xl font-black tracking-[0.22em] text-cyan-300 tabular-nums">----</div>
+                                </div>
+                                <button id="copyRoomBtn" type="button" class="btn-sport px-3 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-xs font-bold cursor-pointer">
+                                    📋 複製
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-[10px] text-slate-500 font-bold">
+                            <span class="flex-1 h-px bg-slate-800"></span>
+                            <span>或加入朋友的房間</span>
+                            <span class="flex-1 h-px bg-slate-800"></span>
+                        </div>
+
+                        <!-- 輸入房號加入 -->
+                        <div class="flex items-center gap-2">
+                            <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="輸入 4 碼房號" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-orange-400 outline-none rounded-xl px-3 py-2.5 text-center text-base font-black tracking-[0.2em] text-white placeholder:text-slate-500 placeholder:tracking-normal placeholder:text-xs" />
+                            <button id="joinRoomBtn" type="button" class="btn-sport shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 text-white font-black text-sm cursor-pointer">
+                                加入
+                            </button>
+                        </div>
+
+                        <!-- 連線狀態訊息 -->
+                        <div id="onlineStatusText" class="text-[11px] font-semibold text-slate-300 text-center min-h-[16px]">
+                            免伺服器直連：兩人各用手機打開本頁即可對戰
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 手機觸控操作介面 (左手 360° 搖桿 + 右手衝刺與情境技能鍵) -->
+            <div id="touchControlsPanel" class="w-full mt-2.5 broadcast-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-4">
+                <!-- 左手虛擬搖桿 -->
+                <div class="flex flex-col items-center gap-1">
+                    <div id="joystickBase" class="touch-zone relative w-[112px] h-[112px] sm:w-[120px] sm:h-[120px] rounded-full bg-slate-900/90 border-2 border-slate-700/90 shadow-inner flex items-center justify-center">
+                        <div class="w-10 h-10 rounded-full border border-slate-700/60 pointer-events-none"></div>
+                        <div id="joystickKnob" class="pointer-events-none absolute w-12 h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 border-2 border-white/80 shadow-[0_0_14px_rgba(34,211,238,0.65)]"></div>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-400">拖曳移動方向</span>
+                </div>
+
+                <!-- 右手雙鍵：衝刺 + 動態情境技能 -->
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <button id="touchSprintBtn" type="button" class="touch-zone w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] rounded-full bg-gradient-to-br from-sky-500 to-indigo-700 border-2 border-sky-300/70 shadow-[0_0_16px_rgba(56,189,248,0.4)] flex flex-col items-center justify-center text-white active:scale-95 transition-transform">
+                        <span class="text-xl leading-none">🏃</span>
+                        <span class="text-[11px] font-black mt-0.5">衝刺</span>
+                    </button>
+                    <button id="touchActionBtn" type="button" class="touch-zone w-[88px] h-[88px] sm:w-[94px] sm:h-[94px] rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 shadow-[0_0_20px_rgba(16,185,129,0.45)] border-2 border-white/80 flex flex-col items-center justify-center text-white active:scale-95 transition-transform">
+                        <span id="touchActionIcon" class="text-2xl leading-none">🌀</span>
+                        <span id="touchActionLabel" class="text-xs font-black mt-0.5">變向</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 底部快速控制列 (難度 / 連線狀態 / 觸控 / 音效 / 重來) -->
+            <div class="w-full mt-2.5 flex flex-wrap items-center justify-between gap-2 broadcast-panel rounded-xl px-3 py-2">
+                <div id="diffControlGroup" class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-slate-400 mr-1">AI 難度</span>
+                    <button data-diff="easy" type="button" class="diff-btn btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">入門</button>
+                    <button data-diff="standard" type="button" class="diff-btn btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white cursor-pointer">標準</button>
+                    <button data-diff="pro" type="button" class="diff-btn btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">競技</button>
+                </div>
+                <div id="onlineBadgeGroup" class="hidden items-center gap-2">
+                    <span id="liveRoomBadge" class="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🟢 連線中</span>
+                    <button id="leaveRoomBtn" type="button" class="btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 cursor-pointer">
+                        離開房間
+                    </button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="touchToggleBtn" type="button" class="btn-sport px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 cursor-pointer">
+                        📱 觸控：開
+                    </button>
+                    <button id="soundToggleBtn" type="button" class="btn-sport px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+                        🔊 音效：開
+                    </button>
+                    <button id="restartBtn" type="button" class="btn-sport px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 cursor-pointer">
+                        ↻ 重開
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：操作說明與場地障礙圖例 -->
+        <aside class="w-full max-w-[600px] lg:w-[320px] flex flex-col gap-3">
+            <!-- 鍵盤 / 手機操作卡 -->
+            <div class="broadcast-panel rounded-2xl p-4">
+                <h2 class="text-sm font-black tracking-wide text-white mb-2.5 flex items-center gap-1.5">
+                    <span>🎮</span> <span>操作指南</span>
+                </h2>
+                <div class="space-y-2 text-xs text-slate-300">
+                    <div class="flex items-center justify-between bg-slate-900/70 rounded-lg px-2.5 py-1.5 border border-slate-800">
+                        <span class="font-bold text-slate-200">移動方向</span>
+                        <span class="text-cyan-300 font-bold">WASD / 方向鍵 / 左搖桿</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/70 rounded-lg px-2.5 py-1.5 border border-slate-800">
+                        <span class="font-bold text-slate-200">衝刺加速</span>
+                        <span class="text-sky-300 font-bold">按住 Shift / 衝刺鍵</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/70 rounded-lg px-2.5 py-1.5 border border-slate-800">
+                        <span class="font-bold text-slate-200">情境動作</span>
+                        <span class="text-amber-300 font-bold">空白鍵 Space / 動作鍵</span>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2.5 leading-relaxed">
+                    • 靠近灰白矮牆按動作鍵可<strong class="text-slate-200">翻越</strong>；靠近紅白網架可<strong class="text-red-300">滑鏟</strong>免減速。<br />
+                    • 空地時：攻擊方施放<strong class="text-amber-300">撲抓</strong>（撲空有硬直），防守方施放<strong class="text-emerald-300">急停變向</strong>閃避。
+                </p>
+            </div>
+
+            <!-- 場地障礙物圖例 -->
+            <div class="broadcast-panel rounded-2xl p-4">
+                <h2 class="text-sm font-black tracking-wide text-white mb-2.5 flex items-center gap-1.5">
+                    <span>🏟️</span> <span>THE QUAD 障礙物圖例</span>
+                </h2>
+                <div class="space-y-2.5 text-xs">
+                    <!-- 高牆紅叉 -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 shrink-0 rounded bg-slate-800 border-2 border-slate-500 relative flex items-center justify-center">
+                            <svg viewBox="0 0 24 24" class="w-6 h-6 text-red-500" stroke="currentColor" stroke-width="2.5" fill="none">
+                                <line x1="4" y1="4" x2="20" y2="20" />
+                                <line x1="20" y1="4" x2="4" y2="20" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="font-bold text-slate-100">高牆 / 實心柱</div>
+                            <div class="text-[11px] text-slate-400">不可穿越，適合繞柱拖時間與卡視角。</div>
+                        </div>
+                    </div>
+                    <!-- 灰白矮牆 -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 shrink-0 rounded bg-gradient-to-b from-slate-100 to-slate-400 border-2 border-slate-200 shadow-inner"></div>
+                        <div>
+                            <div class="font-bold text-slate-100">矮牆 / 跨欄</div>
+                            <div class="text-[11px] text-slate-400">靠近按動作鍵消耗 18 體力快速翻越。</div>
+                        </div>
+                    </div>
+                    <!-- 紅白菱格網 -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 shrink-0 rounded bg-slate-950 border-2 border-red-500 overflow-hidden">
+                            <svg viewBox="0 0 24 24" class="w-full h-full">
+                                <path d="M0 12 L12 0 L24 12 L12 24 Z" fill="none" stroke="#ef4444" stroke-width="1.6" />
+                                <path d="M6 6 L18 18 M18 6 L6 18" stroke="#f8fafc" stroke-width="1.2" opacity="0.85" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="font-bold text-slate-100">矮橫桿 / 鑽行架</div>
+                            <div class="text-[11px] text-slate-400">直接跑過大幅減速，按滑鏟（10 體力）高速鑽過。</div>
+                        </div>
+                    </div>
+                    <!-- 單向斜坡 -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 shrink-0 rounded bg-gradient-to-r from-indigo-500/80 to-cyan-500/40 border border-indigo-300/70 flex items-center justify-center text-white font-black text-sm">
+                            »
+                        </div>
+                        <div>
+                            <div class="font-bold text-slate-100">單向加速斜坡</div>
+                            <div class="text-[11px] text-slate-400">僅能順箭頭跳下並獲得短暫加速，無法逆爬。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // ==========================================
+        // 1. 常數與場地配置 (THE QUAD 600x600)
+        // ==========================================
+        const ARENA_SIZE = 600;
+        const BOUND_MARGIN = 26;
+        const PLAYER_RADIUS = 15;
+        const REGULAR_ROUNDS = 10;
+        const ROUND_DURATION = 20.0;
+        const SD_DURATION = 30.0;
+        const SETUP_DURATION = 3.0;
+
+        // 固定隊伍代表色 (不隨攻守互換變色)
+        const TEAM_COLORS = {
+            player: { main: '#22d3ee', dark: '#0891b2', light: '#a5f3fc', glow: 'rgba(34,211,238,0.55)' },
+            ai:     { main: '#f97316', dark: '#c2410c', light: '#fed7aa', glow: 'rgba(249,115,22,0.55)' }
+        };
+
+        // 攻擊方起跑板 (左側中央)
+        const CHASER_PLATE = { x: 46, y: 264, w: 36, h: 72 };
+
+        // 四種核心障礙物配置 (符合零死胡同原則)
+        const OBSTACLES = [
+            // 中央複合核心：實心柱 + 雙側矮牆
+            { type: 'high', x: 274, y: 274, w: 52, h: 52 },
+            { type: 'low',  x: 278, y: 204, w: 44, h: 20 },
+            { type: 'low',  x: 278, y: 376, w: 44, h: 20 },
+
+            // 左上 / 左下象限
+            { type: 'high', x: 146, y: 128, w: 44, h: 44 },
+            { type: 'bar',  x: 136, y: 422, w: 72, h: 26 },
+
+            // 右上 / 右下象限
+            { type: 'bar',  x: 392, y: 152, w: 72, h: 26 },
+            { type: 'high', x: 410, y: 428, w: 44, h: 44 },
+
+            // 外圍跨欄與單向加速斜坡
+            { type: 'low',  x: 196, y: 276, w: 20, h: 48 },
+            { type: 'low',  x: 384, y: 276, w: 20, h: 48 },
+            { type: 'ramp', x: 264, y: 88,  w: 72, h: 36, dirX: 1,  dirY: 0 },
+            { type: 'ramp', x: 264, y: 476, w: 72, h: 36, dirX: -1, dirY: 0 }
+        ];
+
+        // AI 三段難度參數 (已平衡校調：追逐者有慣性與體力管理，逃跑者採 16 方向 Context Steering)
+        const AI_CONFIG = {
+            easy:     { chaseSpeedMul: 0.96, turnRate: 5.2, lungeErr: 0.34, lungeProb: 0.35, reaction: 0.24, evadeSkill: 0.65 },
+            standard: { chaseSpeedMul: 1.02, turnRate: 6.8, lungeErr: 0.18, lungeProb: 0.62, reaction: 0.14, evadeSkill: 0.85 },
+            pro:      { chaseSpeedMul: 1.06, turnRate: 8.6, lungeErr: 0.08, lungeProb: 0.85, reaction: 0.08, evadeSkill: 1.00 }
+        };
+
+        // ==========================================
+        // 2. Web Audio API 合成音效引擎
+        // ==========================================
+        const sfx = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            },
+            tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur);
+                } catch (e) {}
+            },
+            beep(urgent = false) { this.tone(urgent ? 880 : 540, 0.09, 'triangle', urgent ? 0.14 : 0.09); },
+            whistle() { this.tone(1100, 0.22, 'sawtooth', 0.10, 1450); },
+            vault() { this.tone(320, 0.13, 'triangle', 0.12, 620); },
+            juke() { this.tone(520, 0.10, 'sine', 0.11, 260); },
+            lunge() { this.tone(240, 0.16, 'sawtooth', 0.11, 120); },
+            tag() {
+                this.tone(180, 0.18, 'square', 0.14, 90);
+                setTimeout(() => this.tone(120, 0.22, 'sawtooth', 0.12, 65), 70);
+            },
+            score() {
+                this.tone(523.25, 0.12, 'triangle', 0.13);
+                setTimeout(() => this.tone(659.25, 0.12, 'triangle', 0.13), 100);
+                setTimeout(() => this.tone(783.99, 0.24, 'triangle', 0.15), 200);
+            }
+        };
+
+        // ==========================================
+        // 3. DOM 參照與核心遊戲狀態
+        // ==========================================
+        const canvas = document.getElementById('arenaCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const ui = {
+            playerScoreText: document.getElementById('playerScoreText'),
+            aiScoreText: document.getElementById('aiScoreText'),
+            playerMemberBadge: document.getElementById('playerMemberBadge'),
+            aiMemberBadge: document.getElementById('aiMemberBadge'),
+            playerNameLabel: document.getElementById('playerNameLabel'),
+            aiNameLabel: document.getElementById('aiNameLabel'),
+            rosterPlayerLabel: document.getElementById('rosterPlayerLabel'),
+            rosterAiLabel: document.getElementById('rosterAiLabel'),
+            legendCyanText: document.getElementById('legendCyanText'),
+            legendOrangeText: document.getElementById('legendOrangeText'),
+            playerRoleBadge: document.getElementById('playerRoleBadge'),
+            aiRoleBadge: document.getElementById('aiRoleBadge'),
+            playerStaminaBar: document.getElementById('playerStaminaBar'),
+            aiStaminaBar: document.getElementById('aiStaminaBar'),
+            playerMaxCapLine: document.getElementById('playerMaxCapLine'),
+            aiMaxCapLine: document.getElementById('aiMaxCapLine'),
+            playerFatigueMask: document.getElementById('playerFatigueMask'),
+            aiFatigueMask: document.getElementById('aiFatigueMask'),
+            playerStaminaText: document.getElementById('playerStaminaText'),
+            aiStaminaText: document.getElementById('aiStaminaText'),
+            playerFatigueText: document.getElementById('playerFatigueText'),
+            aiFatigueText: document.getElementById('aiFatigueText'),
+            roundBadge: document.getElementById('roundBadge'),
+            timerDisplay: document.getElementById('timerDisplay'),
+            phaseDisplay: document.getElementById('phaseDisplay'),
+            playerRosterRow: document.getElementById('playerRosterRow'),
+            aiRosterRow: document.getElementById('aiRosterRow'),
+            matchupSvgWrap: document.getElementById('matchupSvgWrap'),
+            matchupSvg: document.getElementById('matchupSvg'),
+            roundBanner: document.getElementById('roundBanner'),
+            bannerTitle: document.getElementById('bannerTitle'),
+            bannerSub: document.getElementById('bannerSub'),
+            overlayModal: document.getElementById('overlayModal'),
+            modalTitle: document.getElementById('modalTitle'),
+            modalSubtitle: document.getElementById('modalSubtitle'),
+            modalStats: document.getElementById('modalStats'),
+            finalScoreText: document.getElementById('finalScoreText'),
+            finalReasonText: document.getElementById('finalReasonText'),
+            startMatchBtn: document.getElementById('startMatchBtn'),
+            modeTabs: document.getElementById('modeTabs'),
+            tabAiBtn: document.getElementById('tabAiBtn'),
+            tabOnlineBtn: document.getElementById('tabOnlineBtn'),
+            aiModePanel: document.getElementById('aiModePanel'),
+            onlineModePanel: document.getElementById('onlineModePanel'),
+            createRoomBtn: document.getElementById('createRoomBtn'),
+            roomCodeBox: document.getElementById('roomCodeBox'),
+            roomCodeText: document.getElementById('roomCodeText'),
+            copyRoomBtn: document.getElementById('copyRoomBtn'),
+            joinCodeInput: document.getElementById('joinCodeInput'),
+            joinRoomBtn: document.getElementById('joinRoomBtn'),
+            onlineStatusText: document.getElementById('onlineStatusText'),
+            diffControlGroup: document.getElementById('diffControlGroup'),
+            onlineBadgeGroup: document.getElementById('onlineBadgeGroup'),
+            liveRoomBadge: document.getElementById('liveRoomBadge'),
+            leaveRoomBtn: document.getElementById('leaveRoomBtn'),
+            touchControlsPanel: document.getElementById('touchControlsPanel'),
+            touchToggleBtn: document.getElementById('touchToggleBtn'),
+            soundToggleBtn: document.getElementById('soundToggleBtn'),
+            restartBtn: document.getElementById('restartBtn'),
+            joystickBase: document.getElementById('joystickBase'),
+            joystickKnob: document.getElementById('joystickKnob'),
+            touchSprintBtn: document.getElementById('touchSprintBtn'),
+            touchActionBtn: document.getElementById('touchActionBtn'),
+            touchActionIcon: document.getElementById('touchActionIcon'),
+            touchActionLabel: document.getElementById('touchActionLabel')
+        };
+
+        function createRunner(id) {
+            return {
+                id,
+                x: 300,
+                y: 300,
+                vx: 0,
+                vy: 0,
+                facingAngle: 0,
+                stamina: 100,
+                maxStamina: 100,
+                memberNumber: 1,
+                regenDelay: 0,
+                exhaustedTimer: 0,
+                vaultTimer: 0,
+                vaultDuration: 0.24,
+                vaultStart: { x: 0, y: 0 },
+                vaultEnd: { x: 0, y: 0 },
+                slideTimer: 0,
+                lungeTimer: 0,
+                lungeRecoverTimer: 0,
+                lungeDir: { x: 1, y: 0 },
+                jukeTimer: 0,
+                jukeCooldown: 0,
+                jukeDir: { x: 1, y: 0 },
+                rampBoostTimer: 0,
+                trail: []
+            };
+        }
+
+        const runners = {
+            player: createRunner('player'),
+            ai: createRunner('ai')
+        };
+
+        const match = {
+            state: 'idle', // idle | setup | chase | roundEnd | matchEnd
+            difficulty: 'standard',
+            round: 1,
+            suddenDeath: false,
+            sdStage: 0, // 1 or 2
+            sdTimes: { player: 0, ai: 0 },
+            scores: { player: 0, ai: 0 },
+            evaderId: 'player',
+            chaserId: 'ai',
+            timer: ROUND_DURATION,
+            setupTimer: SETUP_DURATION,
+            roundEndTimer: 0,
+            lastBeepSec: -1,
+            pendingNext: null,
+            history: [] // { roundLabel, chaserId, evaderId, chaserNum, evaderNum, winnerId, scored }
+        };
+
+        const aiBrain = {
+            curAngle: 0,
+            thinkTimer: 0,
+            wanderBias: 1
+        };
+
+        const particles = [];
+
+        // 鍵盤與手機觸控狀態
+        const keys = {};
+        const touchState = {
+            visible: true,
+            joyPointerId: null,
+            dx: 0,
+            dy: 0,
+            sprint: false
+        };
+
+        // ==========================================
+        // 4. PeerJS 免伺服器 1v1 手機連線模組
+        // ==========================================
+        const PEER_PREFIX = 'wct-quad-room-';
+        const net = {
+            mode: 'ai', // 'ai' | 'host' | 'guest'
+            peer: null,
+            conn: null,
+            roomCode: '',
+            connected: false,
+            syncAccum: 0,
+            lastSentHistoryLen: -1,
+            remoteInput: { dx: 0, dy: 0, sprint: false },
+            remoteTargets: { player: null, ai: null }
+        };
+
+        function getLocalId() {
+            return net.mode === 'guest' ? 'ai' : 'player';
+        }
+
+        function getTeamLabel(id) {
+            if (net.mode === 'ai') return id === 'player' ? '你' : 'AI';
+            return id === getLocalId() ? '你' : '對手';
+        }
+
+        function sendNet(payload) {
+            if (net.conn && net.conn.open) {
+                try { net.conn.send(payload); } catch (e) {}
+            }
+        }
+
+        function broadcastSfx(name) {
+            if (net.mode === 'host' && net.connected) {
+                sendNet({ type: 'sfx', name });
+            }
+        }
+
+        function playLocalSfxByName(name) {
+            if (name === 'whistle') sfx.whistle();
+            else if (name === 'vault') sfx.vault();
+            else if (name === 'juke') sfx.juke();
+            else if (name === 'lunge') sfx.lunge();
+            else if (name === 'tag') sfx.tag();
+            else if (name === 'score') sfx.score();
+            else if (name === 'beep') sfx.beep(false);
+            else if (name === 'beepUrgent') sfx.beep(true);
+        }
+
+        function updateTeamLabelsUI() {
+            const pLabel = getTeamLabel('player');
+            const aLabel = getTeamLabel('ai');
+            ui.playerNameLabel.textContent = pLabel;
+            ui.aiNameLabel.textContent = aLabel;
+            ui.rosterPlayerLabel.textContent = pLabel;
+            ui.rosterAiLabel.textContent = aLabel;
+            ui.legendCyanText.textContent = `${pLabel}勝`;
+            ui.legendOrangeText.textContent = `${aLabel}勝`;
+
+            const isOnline = net.mode !== 'ai';
+            ui.diffControlGroup.classList.toggle('hidden', isOnline);
+            ui.onlineBadgeGroup.classList.toggle('hidden', !isOnline);
+            ui.onlineBadgeGroup.classList.toggle('flex', isOnline);
+            if (isOnline) {
+                const roleStr = net.mode === 'host' ? '房主(藍)' : '訪客(橘)';
+                ui.liveRoomBadge.textContent = `🟢 房號 ${net.roomCode} · ${roleStr}`;
+            }
+        }
+
+        function setOnlineStatus(msg, tone = 'slate') {
+            const colors = {
+                slate: 'text-slate-300',
+                cyan: 'text-cyan-300',
+                emerald: 'text-emerald-300',
+                amber: 'text-amber-300',
+                red: 'text-red-400'
+            };
+            ui.onlineStatusText.className = `text-[11px] font-semibold text-center min-h-[16px] ${colors[tone] || colors.slate}`;
+            ui.onlineStatusText.textContent = msg;
+        }
+
+        function cleanupPeer(backToAi = true) {
+            if (net.conn) {
+                try { net.conn.close(); } catch (e) {}
+                net.conn = null;
+            }
+            if (net.peer) {
+                try { net.peer.destroy(); } catch (e) {}
+                net.peer = null;
+            }
+            net.connected = false;
+            net.roomCode = '';
+            net.remoteInput = { dx: 0, dy: 0, sprint: false };
+            net.remoteTargets = { player: null, ai: null };
+            net.lastSentHistoryLen = -1;
+            if (backToAi) {
+                net.mode = 'ai';
+                updateTeamLabelsUI();
+            }
+        }
+
+        function bindConnectionEvents(conn) {
+            net.conn = conn;
+            conn.on('open', () => {
+                net.connected = true;
+                setOnlineStatus('✅ 已連線！即將開始對戰...', 'emerald');
+                updateTeamLabelsUI();
+                if (net.mode === 'host') {
+                    setTimeout(() => {
+                        if (net.connected) startNewMatch();
+                    }, 450);
+                }
+            });
+
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+                if (net.mode === 'host') {
+                    if (data.type === 'input') {
+                        net.remoteInput.dx = clamp(Number(data.dx) || 0, -1, 1);
+                        net.remoteInput.dy = clamp(Number(data.dy) || 0, -1, 1);
+                        net.remoteInput.sprint = Boolean(data.sprint);
+                    } else if (data.type === 'action') {
+                        triggerContextAction(runners.ai, Number(data.dx) || 0, Number(data.dy) || 0);
+                    } else if (data.type === 'setupTap') {
+                        if (match.state === 'setup' && match.evaderId === 'ai') {
+                            const x = Number(data.x);
+                            const y = Number(data.y);
+                            const chaser = runners.player;
+                            if (isPositionValid(x, y) && dist(x, y, chaser.x, chaser.y) >= 135) {
+                                runners.ai.x = x;
+                                runners.ai.y = y;
+                                spawnParticles(x, y, TEAM_COLORS.ai.main, 8, 80);
+                            }
+                        }
+                    } else if (data.type === 'rematchReq') {
+                        if (match.state === 'matchEnd') startNewMatch();
+                    }
+                } else if (net.mode === 'guest') {
+                    if (data.type === 'state') {
+                        applyHostStateSnapshot(data);
+                    } else if (data.type === 'sfx') {
+                        playLocalSfxByName(data.name);
+                    } else if (data.type === 'particles') {
+                        spawnParticles(data.x, data.y, data.color, data.count, data.speed, true);
+                    } else if (data.type === 'banner') {
+                        if (data.show) showBanner(data.title, data.sub, true);
+                        else hideBanner(true);
+                    } else if (data.type === 'matchEnd') {
+                        finishMatch(data.winnerId, data.reasonText, true);
+                    }
+                }
+            });
+
+            conn.on('close', () => {
+                if (!net.connected && net.mode === 'ai') return;
+                cleanupPeer(true);
+                match.state = 'idle';
+                hideBanner(true);
+                ui.modeTabs.classList.remove('hidden');
+                ui.modalTitle.textContent = '連線已中斷';
+                ui.modalSubtitle.textContent = '對手已離開房間或網路中斷，請重新建立或加入房間。';
+                ui.modalStats.classList.add('hidden');
+                ui.overlayModal.classList.remove('opacity-0', 'pointer-events-none');
+                switchLobbyTab('online');
+                setOnlineStatus('⚠️ 對方已離線，可重新開房或加入', 'amber');
+                ui.roomCodeBox.classList.add('hidden');
+                renderMatchupBoard();
+            });
+
+            conn.on('error', () => {
+                setOnlineStatus('❌ 連線發生錯誤，請檢查網路後重試', 'red');
+            });
+        }
+
+        function hostCreateRoom() {
+            if (typeof Peer === 'undefined') {
+                setOnlineStatus('❌ 連線模組載入失敗，請確認網路連線', 'red');
+                return;
+            }
+            sfx.init();
+            cleanupPeer(false);
+            net.mode = 'host';
+            const code = String(Math.floor(1000 + Math.random() * 9000));
+            net.roomCode = code;
+            setOnlineStatus('⏳ 正在建立房間...', 'cyan');
+
+            try {
+                const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+                net.peer = peer;
+
+                peer.on('open', () => {
+                    ui.roomCodeText.textContent = code;
+                    ui.roomCodeBox.classList.remove('hidden');
+                    setOnlineStatus(`📡 房間 ${code} 已就緒！請朋友在手機輸入房號加入`, 'cyan');
+                });
+
+                peer.on('connection', (conn) => {
+                    if (net.conn && net.conn.open) {
+                        conn.close();
+                        return;
+                    }
+                    bindConnectionEvents(conn);
+                });
+
+                peer.on('error', (err) => {
+                    if (err && err.type === 'unavailable-id') {
+                        hostCreateRoom();
+                    } else {
+                        setOnlineStatus('❌ 建立房間失敗，請稍後再試', 'red');
+                    }
+                });
+            } catch (e) {
+                setOnlineStatus('❌ 無法啟動連線，請在 HTTPS 網址開啟', 'red');
+            }
+        }
+
+        function guestJoinRoom() {
+            if (typeof Peer === 'undefined') {
+                setOnlineStatus('❌ 連線模組載入失敗，請確認網路連線', 'red');
+                return;
+            }
+            const raw = (ui.joinCodeInput.value || '').replace(/\D/g, '').slice(0, 4);
+            if (raw.length !== 4) {
+                setOnlineStatus('請輸入完整的 4 位數房號', 'amber');
+                return;
+            }
+            sfx.init();
+            cleanupPeer(false);
+            net.mode = 'guest';
+            net.roomCode = raw;
+            setOnlineStatus(`⏳ 正在連線至房間 ${raw}...`, 'cyan');
+
+            try {
+                const peer = new Peer({ debug: 0 });
+                net.peer = peer;
+
+                peer.on('open', () => {
+                    const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
+                    bindConnectionEvents(conn);
+                });
+
+                peer.on('error', (err) => {
+                    if (err && err.type === 'peer-unavailable') {
+                        setOnlineStatus(`❌ 找不到房間 ${raw}，請確認房號是否正確`, 'red');
+                    } else {
+                        setOnlineStatus('❌ 無法連線至房間，請重試', 'red');
+                    }
+                    cleanupPeer(true);
+                });
+            } catch (e) {
+                setOnlineStatus('❌ 無法啟動連線，請在 HTTPS 網址開啟', 'red');
+                cleanupPeer(true);
+            }
+        }
+
+        function packRunnerState(r) {
+            return {
+                x: Math.round(r.x * 10) / 10,
+                y: Math.round(r.y * 10) / 10,
+                ang: Math.round(r.facingAngle * 100) / 100,
+                stam: Math.round(r.stamina * 10) / 10,
+                maxStam: r.maxStamina,
+                num: r.memberNumber,
+                exh: r.exhaustedTimer > 0 ? 1 : 0,
+                vlt: r.vaultTimer > 0 ? 1 : 0,
+                sld: r.slideTimer > 0 ? 1 : 0,
+                lng: r.lungeTimer > 0 ? 1 : 0,
+                lrc: r.lungeRecoverTimer > 0 ? 1 : 0,
+                rmp: r.rampBoostTimer > 0 ? 1 : 0
+            };
+        }
+
+        function sendHostSnapshot() {
+            const includeHistory = match.history.length !== net.lastSentHistoryLen;
+            if (includeHistory) net.lastSentHistoryLen = match.history.length;
+
+            sendNet({
+                type: 'state',
+                m: {
+                    st: match.state,
+                    r: match.round,
+                    sd: match.suddenDeath,
+                    sdS: match.sdStage,
+                    scP: match.scores.player,
+                    scA: match.scores.ai,
+                    ev: match.evaderId,
+                    ch: match.chaserId,
+                    t: Math.round(match.timer * 100) / 100,
+                    su: Math.round(match.setupTimer * 100) / 100
+                },
+                hist: includeHistory ? match.history : null,
+                p1: packRunnerState(runners.player),
+                p2: packRunnerState(runners.ai)
+            });
+        }
+
+        function applyHostStateSnapshot(data) {
+            const prevState = match.state;
+            const m = data.m;
+            match.state = m.st;
+            match.round = m.r;
+            match.suddenDeath = m.sd;
+            match.sdStage = m.sdS;
+            match.scores.player = m.scP;
+            match.scores.ai = m.scA;
+            match.evaderId = m.ev;
+            match.chaserId = m.ch;
+            match.timer = m.t;
+            match.setupTimer = m.su;
+
+            if (match.state !== 'idle' && match.state !== 'matchEnd') {
+                ui.overlayModal.classList.add('opacity-0', 'pointer-events-none');
+            }
+
+            const applyMeta = (runner, pkt) => {
+                runner.stamina = pkt.stam;
+                runner.maxStamina = pkt.maxStam;
+                runner.memberNumber = pkt.num;
+                runner.exhaustedTimer = pkt.exh ? 0.5 : 0;
+                runner.vaultTimer = pkt.vlt ? 0.1 : 0;
+                runner.slideTimer = pkt.sld ? 0.1 : 0;
+                runner.lungeTimer = pkt.lng ? 0.1 : 0;
+                runner.lungeRecoverTimer = pkt.lrc ? 0.2 : 0;
+                runner.rampBoostTimer = pkt.rmp ? 0.1 : 0;
+            };
+
+            applyMeta(runners.player, data.p1);
+            applyMeta(runners.ai, data.p2);
+            net.remoteTargets.player = { x: data.p1.x, y: data.p1.y, ang: data.p1.ang };
+            net.remoteTargets.ai = { x: data.p2.x, y: data.p2.y, ang: data.p2.ang };
+
+            if (prevState !== match.state && match.state === 'setup') {
+                runners.player.x = data.p1.x;
+                runners.player.y = data.p1.y;
+                runners.player.trail = [];
+                runners.ai.x = data.p2.x;
+                runners.ai.y = data.p2.y;
+                runners.ai.trail = [];
+            }
+
+            if (Array.isArray(data.hist)) {
+                match.history = data.hist;
+                renderMatchupBoard();
+            } else if (prevState !== match.state) {
+                renderMatchupBoard();
+            }
+            updateHUD();
+        }
+
+        // ==========================================
+        // 5. 幾何、碰撞與粒子工具
+        // ==========================================
+        function clamp(v, min, max) {
+            return Math.max(min, Math.min(max, v));
+        }
+
+        function dist(x1, y1, x2, y2) {
+            return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        function circleRectIntersect(cx, cy, r, rect) {
+            const closestX = clamp(cx, rect.x, rect.x + rect.w);
+            const closestY = clamp(cy, rect.y, rect.y + rect.h);
+            const dx = cx - closestX;
+            const dy = cy - closestY;
+            return (dx * dx + dy * dy) < (r * r);
+        }
+
+        function pushOutOfRect(runner, rect) {
+            const closestX = clamp(runner.x, rect.x, rect.x + rect.w);
+            const closestY = clamp(runner.y, rect.y, rect.y + rect.h);
+            const dx = runner.x - closestX;
+            const dy = runner.y - closestY;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) return false;
+
+            if (d2 > 0.0001) {
+                const d = Math.sqrt(d2);
+                const overlap = PLAYER_RADIUS - d;
+                runner.x += (dx / d) * overlap;
+                runner.y += (dy / d) * overlap;
+            } else {
+                const left = runner.x - rect.x;
+                const right = rect.x + rect.w - runner.x;
+                const top = runner.y - rect.y;
+                const bottom = rect.y + rect.h - runner.y;
+                const m = Math.min(left, right, top, bottom);
+                if (m === left) runner.x = rect.x - PLAYER_RADIUS;
+                else if (m === right) runner.x = rect.x + rect.w + PLAYER_RADIUS;
+                else if (m === top) runner.y = rect.y - PLAYER_RADIUS;
+                else runner.y = rect.y + rect.h + PLAYER_RADIUS;
+            }
+            return true;
+        }
+
+        function isPositionValid(x, y, margin = PLAYER_RADIUS + 2) {
+            if (x < BOUND_MARGIN + margin || x > ARENA_SIZE - BOUND_MARGIN - margin) return false;
+            if (y < BOUND_MARGIN + margin || y > ARENA_SIZE - BOUND_MARGIN - margin) return false;
+            for (const ob of OBSTACLES) {
+                if ((ob.type === 'high' || ob.type === 'low') && circleRectIntersect(x, y, margin, ob)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function spawnParticles(x, y, color, count = 12, speed = 130, fromNet = false) {
+            if (!fromNet && net.mode === 'host' && net.connected) {
+                sendNet({ type: 'particles', x, y, color, count, speed });
+            }
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const sp = speed * (0.35 + Math.random() * 0.75);
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(ang) * sp,
+                    vy: Math.sin(ang) * sp,
+                    life: 0.28 + Math.random() * 0.26,
+                    maxLife: 0.54,
+                    size: 2.5 + Math.random() * 3,
+                    color
+                });
+            }
+        }
+
+        function recordTrail(runner) {
+            runner.trail.push({ x: runner.x, y: runner.y });
+            if (runner.trail.length > 8) runner.trail.shift();
+        }
+
+        // ==========================================
+        // 6. 賽制與回合流程管理
+        // ==========================================
+        function resetRunnerForRound(runner, x, y, angle) {
+            runner.x = x;
+            runner.y = y;
+            runner.vx = 0;
+            runner.vy = 0;
+            runner.facingAngle = angle;
+            runner.stamina = runner.maxStamina;
+            runner.regenDelay = 0;
+            runner.exhaustedTimer = 0;
+            runner.vaultTimer = 0;
+            runner.slideTimer = 0;
+            runner.lungeTimer = 0;
+            runner.lungeRecoverTimer = 0;
+            runner.jukeTimer = 0;
+            runner.jukeCooldown = 0;
+            runner.rampBoostTimer = 0;
+            runner.trail = [];
+        }
+
+        function startNewMatch() {
+            sfx.init();
+            match.round = 1;
+            match.suddenDeath = false;
+            match.sdStage = 0;
+            match.sdTimes = { player: 0, ai: 0 };
+            match.scores = { player: 0, ai: 0 };
+            match.evaderId = 'player';
+            match.chaserId = 'ai';
+            match.history = [];
+            runners.player.maxStamina = 100;
+            runners.ai.maxStamina = 100;
+            runners.player.memberNumber = 1;
+            runners.ai.memberNumber = 1;
+
+            ui.overlayModal.classList.add('opacity-0', 'pointer-events-none');
+            ui.modalStats.classList.add('hidden');
+            hideBanner();
+            startRoundSetup();
+        }
+
+        function startRoundSetup() {
+            match.state = 'setup';
+            match.setupTimer = SETUP_DURATION;
+            match.timer = match.suddenDeath ? SD_DURATION : ROUND_DURATION;
+            match.lastBeepSec = -1;
+            hideBanner();
+
+            const chaser = runners[match.chaserId];
+            const evader = runners[match.evaderId];
+
+            resetRunnerForRound(
+                chaser,
+                CHASER_PLATE.x + CHASER_PLATE.w / 2,
+                CHASER_PLATE.y + CHASER_PLATE.h / 2,
+                0
+            );
+
+            let ex = 492;
+            let ey = 300;
+            if (net.mode === 'ai' && match.evaderId === 'ai') {
+                const spots = [
+                    { x: 492, y: 120 },
+                    { x: 492, y: 300 },
+                    { x: 492, y: 480 },
+                    { x: 350, y: 120 },
+                    { x: 350, y: 480 }
+                ];
+                const pick = spots[Math.floor(Math.random() * spots.length)];
+                ex = pick.x;
+                ey = pick.y;
+            }
+            resetRunnerForRound(evader, ex, ey, Math.PI);
+            aiBrain.curAngle = evader.facingAngle;
+
+            updateHUD();
+            renderMatchupBoard();
+            if (net.mode === 'host' && net.connected) {
+                net.lastSentHistoryLen = -1;
+                sendHostSnapshot();
+            }
+        }
+
+        function startChasePhase() {
+            match.state = 'chase';
+            match.lastBeepSec = -1;
+            sfx.whistle();
+            broadcastSfx('whistle');
+            updateHUD();
+        }
+
+        function endRound(reason) {
+            match.state = 'roundEnd';
+            match.roundEndTimer = 2.4;
+
+            const evaderId = match.evaderId;
+            const chaserId = match.chaserId;
+            const winnerId = reason === 'evade_win' ? evaderId : chaserId;
+            const loserId = winnerId === 'player' ? 'ai' : 'player';
+            const scored = !match.suddenDeath && reason === 'evade_win';
+            const totalDur = match.suddenDeath ? SD_DURATION : ROUND_DURATION;
+            const survivedSec = clamp(totalDur - match.timer, 0, totalDur);
+
+            match.history.push({
+                roundLabel: match.suddenDeath ? `SD${match.sdStage}` : `R${match.round}`,
+                chaserId,
+                evaderId,
+                chaserNum: runners[chaserId].memberNumber,
+                evaderNum: runners[evaderId].memberNumber,
+                winnerId,
+                scored
+            });
+
+            if (match.suddenDeath) {
+                match.sdTimes[evaderId] = reason === 'evade_win' ? SD_DURATION : survivedSec;
+                if (reason === 'evade_win') { sfx.score(); broadcastSfx('score'); }
+                else { sfx.tag(); broadcastSfx('tag'); }
+
+                const evName = `${getTeamLabel(evaderId)} #${runners[evaderId].memberNumber}`;
+                showBanner(
+                    `驟死賽：${evName} 撐住 ${match.sdTimes[evaderId].toFixed(2)} 秒`,
+                    match.sdStage === 1 ? '下一回合交換攻守，比較累積逃脫秒數！' : '驟死賽結算中...'
+                );
+
+                match.pendingNext = () => {
+                    if (match.sdStage === 1) {
+                        match.sdStage = 2;
+                        match.evaderId = chaserId;
+                        match.chaserId = evaderId;
+                        runners.player.maxStamina = 100;
+                        runners.ai.maxStamina = 100;
+                        startRoundSetup();
+                    } else {
+                        const pTime = match.sdTimes.player;
+                        const aTime = match.sdTimes.ai;
+                        if (Math.abs(pTime - aTime) < 0.01) {
+                            match.sdStage = 1;
+                            startRoundSetup();
+                        } else {
+                            const sdWinner = pTime > aTime ? 'player' : 'ai';
+                            finishMatch(sdWinner, `驟死賽勝出 (${pTime.toFixed(2)}s vs ${aTime.toFixed(2)}s)`);
+                        }
+                    }
+                };
+            } else {
+                if (reason === 'evade_win') {
+                    match.scores[evaderId] += 1;
+                    sfx.score();
+                    broadcastSfx('score');
+                    const name = `${evaderId === 'player' ? '青藍隊' : '橘紅隊'} #${runners[evaderId].memberNumber}`;
+                    showBanner(
+                        `${name} 成功逃脫！+1 分`,
+                        '勝者留場繼續防守（最大體力 -15%），敗方換新隊員進攻'
+                    );
+                } else {
+                    sfx.tag();
+                    broadcastSfx('tag');
+                    const name = `${chaserId === 'player' ? '青藍隊' : '橘紅隊'} #${runners[chaserId].memberNumber}`;
+                    showBanner(
+                        `${name} 抓捕成功！搶下得分權`,
+                        '勝者留場轉任防守方（最大體力 -15%），敗方換新隊員進攻'
+                    );
+                }
+
+                // 檢查是否提前鎖定勝局或進入驟死賽
+                const roundsLeft = REGULAR_ROUNDS - match.round;
+                const pScore = match.scores.player;
+                const aScore = match.scores.ai;
+                const pMaxPossible = pScore + (winnerId === 'player' ? roundsLeft : Math.max(0, roundsLeft - 1));
+                const aMaxPossible = aScore + (winnerId === 'ai' ? roundsLeft : Math.max(0, roundsLeft - 1));
+
+                match.pendingNext = () => {
+                    if (pScore > aMaxPossible) {
+                        finishMatch('player', `提前鎖定勝局（第 ${match.round} 回合）`);
+                        return;
+                    }
+                    if (aScore > pMaxPossible) {
+                        finishMatch('ai', `提前鎖定勝局（第 ${match.round} 回合）`);
+                        return;
+                    }
+
+                    if (match.round >= REGULAR_ROUNDS) {
+                        if (pScore !== aScore) {
+                            finishMatch(pScore > aScore ? 'player' : 'ai', '正規 10 回合勝出');
+                        } else {
+                            match.suddenDeath = true;
+                            match.sdStage = 1;
+                            match.evaderId = 'player';
+                            match.chaserId = 'ai';
+                            runners.player.maxStamina = 100;
+                            runners.ai.maxStamina = 100;
+                            startRoundSetup();
+                        }
+                        return;
+                    }
+
+                    // 勝者留場防守且最大體力 -15% (最低 55%)；敗方換下一號隊員並重置 100%
+                    match.round += 1;
+                    match.evaderId = winnerId;
+                    match.chaserId = loserId;
+                    runners[winnerId].maxStamina = Math.max(55, runners[winnerId].maxStamina - 15);
+                    runners[loserId].maxStamina = 100;
+                    runners[loserId].memberNumber = (runners[loserId].memberNumber % 5) + 1;
+                    startRoundSetup();
+                };
+            }
+
+            updateHUD();
+            renderMatchupBoard();
+            if (net.mode === 'host' && net.connected) sendHostSnapshot();
+        }
+
+        function finishMatch(winnerId, reasonText, fromNet = false) {
+            if (!fromNet && net.mode === 'host' && net.connected) {
+                sendHostSnapshot();
+                sendNet({ type: 'matchEnd', winnerId, reasonText });
+            }
+            match.state = 'matchEnd';
+            hideBanner(true);
+            const localWon = winnerId === getLocalId();
+            ui.modalTitle.textContent = localWon ? '🏆 恭喜獲勝！' : '🔥 惜敗，再戰一場！';
+            ui.modalSubtitle.innerHTML = localWon
+                ? '你在 THE QUAD 展現了頂尖的走位與體力掌控！'
+                : '對手抓住了你的節奏，調整路線再挑戰一次！';
+            ui.finalScoreText.textContent = `${match.scores.player} : ${match.scores.ai}`;
+            ui.finalReasonText.textContent = reasonText;
+            ui.modalStats.classList.remove('hidden');
+
+            if (net.mode !== 'ai') {
+                switchLobbyTab('ai');
+                ui.modeTabs.classList.add('hidden');
+                ui.startMatchBtn.textContent = net.mode === 'host' ? '再戰一場（雙方同步）' : '請求再戰一場';
+            } else {
+                ui.modeTabs.classList.remove('hidden');
+                ui.startMatchBtn.textContent = '再玩一場';
+            }
+            ui.overlayModal.classList.remove('opacity-0', 'pointer-events-none');
+            updateHUD();
+            renderMatchupBoard();
+        }
+
+        function showBanner(title, sub, fromNet = false) {
+            if (!fromNet && net.mode === 'host' && net.connected) {
+                sendNet({ type: 'banner', show: true, title, sub });
+            }
+            ui.bannerTitle.textContent = title;
+            ui.bannerSub.textContent = sub;
+            ui.roundBanner.classList.remove('opacity-0');
+        }
+
+        function hideBanner(fromNet = false) {
+            if (!fromNet && net.mode === 'host' && net.connected) {
+                sendNet({ type: 'banner', show: false });
+            }
+            ui.roundBanner.classList.add('opacity-0');
+        }
+
+        // ==========================================
+        // 7. 2 列分開式出戰順序 & 攻守細箭頭連連看
+        // ==========================================
+        function renderMatchupBoard() {
+            const pActive = runners.player.memberNumber;
+            const aActive = runners.ai.memberNumber;
+            const inPlay = match.state === 'setup' || match.state === 'chase';
+
+            const buildRow = (teamId, activeNum) => {
+                const isCyan = teamId === 'player';
+                const roleTag = match.evaderId === teamId ? '🛡️守' : '⚡攻';
+                let html = '';
+                for (let n = 1; n <= 5; n++) {
+                    const isCur = n === activeNum;
+                    const activeCls = isCur
+                        ? (isCyan
+                            ? 'bg-cyan-400 text-slate-950 ring-2 ring-white shadow-[0_0_12px_rgba(34,211,238,0.8)]'
+                            : 'bg-orange-400 text-slate-950 ring-2 ring-white shadow-[0_0_12px_rgba(249,115,22,0.8)]')
+                        : (isCyan
+                            ? 'bg-cyan-900/50 text-cyan-200/75 border border-cyan-500/30'
+                            : 'bg-orange-900/50 text-orange-200/75 border border-orange-500/30');
+                    html += `
+                        <div class="rounded-lg py-1 px-1 font-black text-xs transition-all ${activeCls}">
+                            <div>#${n}</div>
+                            <div class="text-[9px] leading-tight font-bold opacity-90">${isCur && inPlay ? roleTag : '待命'}</div>
+                        </div>
+                    `;
+                }
+                return html;
+            };
+
+            ui.playerRosterRow.innerHTML = buildRow('player', pActive);
+            ui.aiRosterRow.innerHTML = buildRow('ai', aActive);
+
+            // 動態計算 1:1 SVG 座標，讓細箭頭不變形
+            const rect = ui.matchupSvgWrap.getBoundingClientRect();
+            const w = Math.max(240, Math.round(rect.width) || 500);
+            const h = Math.max(48, Math.round(rect.height) || 56);
+            ui.matchupSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+            const colX = (num) => ((num - 0.5) / 5) * w;
+            const topY = 5;
+            const botY = h - 5;
+
+            let svgContent = `
+                <defs>
+                    <marker id="arr-white" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 1 2 L 9 5 L 1 8 z" fill="#ffffff" />
+                    </marker>
+                    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 1 2 L 9 5 L 1 8 z" fill="#22d3ee" />
+                    </marker>
+                    <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 1 2 L 9 5 L 1 8 z" fill="#f97316" />
+                    </marker>
+                </defs>
+            `;
+
+            const pairCounts = {};
+            const drawArrow = (chaserId, evaderId, chaserNum, evaderNum, stroke, markerId, scored, isCurrent) => {
+                const pNum = chaserId === 'player' ? chaserNum : evaderNum;
+                const aNum = chaserId === 'ai' ? chaserNum : evaderNum;
+                const key = `${pNum}-${aNum}`;
+                const idx = pairCounts[key] || 0;
+                pairCounts[key] = idx + 1;
+
+                const x1 = chaserId === 'player' ? colX(chaserNum) : colX(chaserNum);
+                const y1 = chaserId === 'player' ? topY : botY;
+                const x2 = evaderId === 'player' ? colX(evaderNum) : colX(evaderNum);
+                const y2 = evaderId === 'player' ? topY : botY;
+
+                // 同組合多次對決時，以微弧錯開避免重疊
+                const offsetDir = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 18;
+                const cx = (x1 + x2) / 2 + offsetDir;
+                const cy = (y1 + y2) / 2;
+
+                const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+                const glowStyle = isCurrent ? 'filter: drop-shadow(0 0 5px rgba(255,255,255,0.9));' : '';
+                const width = isCurrent ? 2.2 : 1.5;
+                const opacity = isCurrent ? 1 : 0.85;
+
+                svgContent += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${opacity}" marker-end="url(#${markerId})" style="${glowStyle}" />`;
+
+                if (scored) {
+                    const mx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+                    const my = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+                    svgContent += `
+                        <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7.5" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />
+                        <text x="${mx.toFixed(1)}" y="${(my + 3.2).toFixed(1)}" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="900">1</text>
+                    `;
+                }
+            };
+
+            // 歷史對戰箭頭
+            for (const item of match.history) {
+                const isCyanWin = item.winnerId === 'player';
+                drawArrow(
+                    item.chaserId,
+                    item.evaderId,
+                    item.chaserNum,
+                    item.evaderNum,
+                    isCyanWin ? '#22d3ee' : '#f97316',
+                    isCyanWin ? 'arr-cyan' : 'arr-orange',
+                    item.scored,
+                    false
+                );
+            }
+
+            // 當局進行中白箭頭
+            if (inPlay) {
+                drawArrow(
+                    match.chaserId,
+                    match.evaderId,
+                    runners[match.chaserId].memberNumber,
+                    runners[match.evaderId].memberNumber,
+                    '#ffffff',
+                    'arr-white',
+                    false,
+                    true
+                );
+            }
+
+            ui.matchupSvg.innerHTML = svgContent;
+        }
+
+        // ==========================================
+        // 8. 障礙物互動與情境動作 (翻越/滑鏟/撲抓/變向)
+        // ==========================================
+        function findNearbyLowWall(runner, reach = 18) {
+            for (const ob of OBSTACLES) {
+                if (ob.type !== 'low') continue;
+                const closestX = clamp(runner.x, ob.x, ob.x + ob.w);
+                const closestY = clamp(runner.y, ob.y, ob.y + ob.h);
+                if (dist(runner.x, runner.y, closestX, closestY) <= PLAYER_RADIUS + reach) {
+                    return ob;
+                }
+            }
+            return null;
+        }
+
+        function isNearBar(runner, reach = 16) {
+            for (const ob of OBSTACLES) {
+                if (ob.type !== 'bar') continue;
+                const closestX = clamp(runner.x, ob.x, ob.x + ob.w);
+                const closestY = clamp(runner.y, ob.y, ob.y + ob.h);
+                if (dist(runner.x, runner.y, closestX, closestY) <= PLAYER_RADIUS + reach) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function checkExhaustion(runner) {
+            if (runner.stamina <= 0.1 && runner.exhaustedTimer <= 0) {
+                runner.stamina = 0;
+                runner.exhaustedTimer = 1.45;
+            }
+        }
+
+        function triggerContextAction(runner, inputDx, inputDy) {
+            if (match.state !== 'chase') return;
+            if (runner.exhaustedTimer > 0 || runner.vaultTimer > 0 || runner.lungeTimer > 0 || runner.lungeRecoverTimer > 0) return;
+
+            const isEvader = match.evaderId === runner.id;
+
+            // 1. 優先檢查：靠近矮牆 → 翻越 (消耗 18 體力)
+            const wall = findNearbyLowWall(runner, 18);
+            if (wall && runner.stamina >= 18) {
+                const cx = wall.x + wall.w / 2;
+                const cy = wall.y + wall.h / 2;
+                let endX = runner.x;
+                let endY = runner.y;
+
+                if (wall.w >= wall.h) {
+                    // 水平矮牆：跨過 Y 軸
+                    endY = runner.y < cy ? (wall.y + wall.h + PLAYER_RADIUS + 6) : (wall.y - PLAYER_RADIUS - 6);
+                    endX = clamp(runner.x, wall.x - 4, wall.x + wall.w + 4);
+                } else {
+                    // 垂直矮牆：跨過 X 軸
+                    endX = runner.x < cx ? (wall.x + wall.w + PLAYER_RADIUS + 6) : (wall.x - PLAYER_RADIUS - 6);
+                    endY = clamp(runner.y, wall.y - 4, wall.y + wall.h + 4);
+                }
+
+                endX = clamp(endX, BOUND_MARGIN + PLAYER_RADIUS, ARENA_SIZE - BOUND_MARGIN - PLAYER_RADIUS);
+                endY = clamp(endY, BOUND_MARGIN + PLAYER_RADIUS, ARENA_SIZE - BOUND_MARGIN - PLAYER_RADIUS);
+
+                runner.stamina = Math.max(0, runner.stamina - 18);
+                runner.regenDelay = 0.6;
+                runner.vaultTimer = runner.vaultDuration;
+                runner.vaultStart = { x: runner.x, y: runner.y };
+                runner.vaultEnd = { x: endX, y: endY };
+                runner.facingAngle = Math.atan2(endY - runner.y, endX - runner.x);
+                sfx.vault();
+                broadcastSfx('vault');
+                spawnParticles(runner.x, runner.y, '#e2e8f0', 8, 90);
+                checkExhaustion(runner);
+                return;
+            }
+
+            // 2. 次要檢查：靠近鑽行架 → 滑鏟免減速 (消耗 10 體力)
+            if (isNearBar(runner, 16) && runner.stamina >= 10) {
+                runner.stamina = Math.max(0, runner.stamina - 10);
+                runner.regenDelay = 0.5;
+                runner.slideTimer = 0.45;
+                sfx.juke();
+                broadcastSfx('juke');
+                spawnParticles(runner.x, runner.y, '#ef4444', 8, 100);
+                checkExhaustion(runner);
+                return;
+            }
+
+            // 3. 空地專屬技能：防守方「急停變向」 / 攻擊方「撲抓」
+            let dirX = inputDx;
+            let dirY = inputDy;
+            const mag = Math.hypot(dirX, dirY);
+            if (mag > 0.1) {
+                dirX /= mag;
+                dirY /= mag;
+            } else {
+                dirX = Math.cos(runner.facingAngle);
+                dirY = Math.sin(runner.facingAngle);
+            }
+
+            if (isEvader) {
+                if (runner.jukeCooldown <= 0 && runner.stamina >= 15) {
+                    runner.stamina = Math.max(0, runner.stamina - 15);
+                    runner.regenDelay = 0.55;
+                    runner.jukeTimer = 0.16;
+                    runner.jukeCooldown = 0.7;
+                    runner.jukeDir = { x: dirX, y: dirY };
+                    runner.facingAngle = Math.atan2(dirY, dirX);
+                    sfx.juke();
+                    broadcastSfx('juke');
+                    spawnParticles(runner.x, runner.y, TEAM_COLORS[runner.id].main, 10, 120);
+                    checkExhaustion(runner);
+                }
+            } else {
+                if (runner.stamina >= 15) {
+                    runner.stamina = Math.max(0, runner.stamina - 15);
+                    runner.regenDelay = 0.65;
+                    runner.lungeTimer = 0.18;
+                    runner.lungeRecoverTimer = 0;
+                    runner.lungeDir = { x: dirX, y: dirY };
+                    runner.facingAngle = Math.atan2(dirY, dirX);
+                    sfx.lunge();
+                    broadcastSfx('lunge');
+                    spawnParticles(runner.x, runner.y, '#fbbf24', 10, 130);
+                    checkExhaustion(runner);
+                }
+            }
+        }
+
+        // ==========================================
+        // 9. 物理移動與碰撞解決 (無踩線判負，實體邊界牆)
+        // ==========================================
+        function resolveArenaAndObstacles(runner, ignoreLowWalls) {
+            runner.x = clamp(runner.x, BOUND_MARGIN + PLAYER_RADIUS, ARENA_SIZE - BOUND_MARGIN - PLAYER_RADIUS);
+            runner.y = clamp(runner.y, BOUND_MARGIN + PLAYER_RADIUS, ARENA_SIZE - BOUND_MARGIN - PLAYER_RADIUS);
+
+            for (const ob of OBSTACLES) {
+                if (ob.type === 'high') {
+                    pushOutOfRect(runner, ob);
+                } else if (ob.type === 'low' && !ignoreLowWalls) {
+                    pushOutOfRect(runner, ob);
+                } else if (ob.type === 'ramp') {
+                    if (circleRectIntersect(runner.x, runner.y, PLAYER_RADIUS, ob)) {
+                        const dot = runner.vx * ob.dirX + runner.vy * ob.dirY;
+                        if (dot < -10) {
+                            // 禁止逆爬斜坡
+                            pushOutOfRect(runner, ob);
+                        } else if (dot > 15) {
+                            runner.rampBoostTimer = 0.35;
+                        }
+                    }
+                }
+            }
+        }
+
+        function moveRunner(runner, input, dt) {
+            // 計時器遞減
+            if (runner.exhaustedTimer > 0) runner.exhaustedTimer = Math.max(0, runner.exhaustedTimer - dt);
+            if (runner.slideTimer > 0) runner.slideTimer = Math.max(0, runner.slideTimer - dt);
+            if (runner.jukeCooldown > 0) runner.jukeCooldown = Math.max(0, runner.jukeCooldown - dt);
+            if (runner.rampBoostTimer > 0) runner.rampBoostTimer = Math.max(0, runner.rampBoostTimer - dt);
+            if (runner.regenDelay > 0) runner.regenDelay = Math.max(0, runner.regenDelay - dt);
+
+            // 1. 翻越矮牆插值位移
+            if (runner.vaultTimer > 0) {
+                runner.vaultTimer = Math.max(0, runner.vaultTimer - dt);
+                const t = 1 - (runner.vaultTimer / runner.vaultDuration);
+                runner.x = runner.vaultStart.x + (runner.vaultEnd.x - runner.vaultStart.x) * t;
+                runner.y = runner.vaultStart.y + (runner.vaultEnd.y - runner.vaultStart.y) * t;
+                recordTrail(runner);
+                resolveArenaAndObstacles(runner, true);
+                return;
+            }
+
+            // 2. 撲抓突進與撲空硬直
+            if (runner.lungeTimer > 0) {
+                runner.lungeTimer = Math.max(0, runner.lungeTimer - dt);
+                const lungeSpeed = 350;
+                runner.vx = runner.lungeDir.x * lungeSpeed;
+                runner.vy = runner.lungeDir.y * lungeSpeed;
+                runner.x += runner.vx * dt;
+                runner.y += runner.vy * dt;
+                recordTrail(runner);
+                resolveArenaAndObstacles(runner, false);
+                if (runner.lungeTimer <= 0) {
+                    runner.lungeRecoverTimer = 0.45;
+                }
+                return;
+            }
+
+            // 3. 急停變向突進
+            if (runner.jukeTimer > 0) {
+                runner.jukeTimer = Math.max(0, runner.jukeTimer - dt);
+                const jukeSpeed = 330;
+                runner.vx = runner.jukeDir.x * jukeSpeed;
+                runner.vy = runner.jukeDir.y * jukeSpeed;
+                runner.x += runner.vx * dt;
+                runner.y += runner.vy * dt;
+                recordTrail(runner);
+                resolveArenaAndObstacles(runner, false);
+                return;
+            }
+
+            // 4. 一般移動與衝刺計算
+            const isChaser = match.chaserId === runner.id;
+            const cfg = AI_CONFIG[match.difficulty];
+            let baseSpeed = 166;
+            if (isChaser) {
+                baseSpeed = (net.mode === 'ai' && runner.id === 'ai')
+                    ? 166 * cfg.chaseSpeedMul
+                    : 166 * 1.03;
+            }
+
+            let dx = input.dx || 0;
+            let dy = input.dy || 0;
+            const mag = Math.hypot(dx, dy);
+            if (mag > 1) {
+                dx /= mag;
+                dy /= mag;
+            }
+            const isMoving = mag > 0.08;
+
+            let speedMul = 1.0;
+            const wantsSprint = Boolean(input.sprint) && isMoving && runner.exhaustedTimer <= 0 && runner.stamina > 0.5 && runner.lungeRecoverTimer <= 0;
+
+            if (wantsSprint) {
+                speedMul *= 1.38;
+                runner.stamina = Math.max(0, runner.stamina - 20 * dt);
+                runner.regenDelay = 0.58;
+                checkExhaustion(runner);
+            } else if (runner.regenDelay <= 0) {
+                runner.stamina = Math.min(runner.maxStamina, runner.stamina + 16 * dt);
+            }
+
+            if (runner.exhaustedTimer > 0) speedMul *= 0.72;
+            if (runner.lungeRecoverTimer > 0) {
+                runner.lungeRecoverTimer = Math.max(0, runner.lungeRecoverTimer - dt);
+                speedMul *= 0.48;
+            }
+            if (runner.rampBoostTimer > 0) speedMul *= 1.25;
+
+            // 鑽行架減速 (滑鏟時免減速)
+            if (runner.slideTimer <= 0) {
+                for (const ob of OBSTACLES) {
+                    if (ob.type === 'bar' && circleRectIntersect(runner.x, runner.y, PLAYER_RADIUS, ob)) {
+                        speedMul *= 0.52;
+                        break;
+                    }
+                }
+            }
+
+            const finalSpeed = baseSpeed * speedMul;
+            runner.vx = dx * finalSpeed;
+            runner.vy = dy * finalSpeed;
+            runner.x += runner.vx * dt;
+            runner.y += runner.vy * dt;
+
+            if (isMoving) {
+                runner.facingAngle = Math.atan2(dy, dx);
+                if (wantsSprint || runner.rampBoostTimer > 0 || runner.slideTimer > 0) {
+                    recordTrail(runner);
+                } else if (runner.trail.length > 0) {
+                    runner.trail.shift();
+                }
+            } else if (runner.trail.length > 0) {
+                runner.trail.shift();
+            }
+
+            resolveArenaAndObstacles(runner, false);
+        }
+
+        // ==========================================
+        // 10. 雙向平衡 AI (追逐慣性 + 16 方向 Context Steering 逃跑)
+        // ==========================================
+        function updateAI(dt) {
+            const ai = runners.ai;
+            const target = runners.player;
+            const cfg = AI_CONFIG[match.difficulty];
+            const dToTarget = dist(ai.x, ai.y, target.x, target.y);
+
+            aiBrain.thinkTimer -= dt;
+            if (aiBrain.thinkTimer <= 0) {
+                aiBrain.thinkTimer = cfg.reaction + Math.random() * 0.08;
+                if (Math.random() < 0.25) aiBrain.wanderBias *= -1;
+            }
+
+            // --- A. AI 當攻擊方 (追逐者) ---
+            if (match.chaserId === 'ai') {
+                // 輕度預判玩家走位
+                const leadTime = clamp(dToTarget / 340, 0, 0.28);
+                const aimX = clamp(target.x + target.vx * leadTime, BOUND_MARGIN + 20, ARENA_SIZE - BOUND_MARGIN - 20);
+                const aimY = clamp(target.y + target.vy * leadTime, BOUND_MARGIN + 20, ARENA_SIZE - BOUND_MARGIN - 20);
+
+                // 16 方向尋路：偏向目標但避開正前方實心牆
+                let bestAngle = Math.atan2(aimY - ai.y, aimX - ai.x);
+                let bestScore = -999;
+                const directAngle = bestAngle;
+
+                for (let i = 0; i < 16; i++) {
+                    const ang = (i / 16) * Math.PI * 2;
+                    let diff = Math.atan2(Math.sin(ang - directAngle), Math.cos(ang - directAngle));
+                    let score = Math.cos(diff) * 2.2;
+                    const px = ai.x + Math.cos(ang) * 34;
+                    const py = ai.y + Math.sin(ang) * 34;
+                    if (!isPositionValid(px, py, PLAYER_RADIUS + 2)) score -= 3.5;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestAngle = ang;
+                    }
+                }
+
+                // 轉向慣性：讓玩家能透過急轉彎甩開 AI
+                let angleDiff = Math.atan2(Math.sin(bestAngle - aiBrain.curAngle), Math.cos(bestAngle - aiBrain.curAngle));
+                const maxStep = cfg.turnRate * dt;
+                aiBrain.curAngle += clamp(angleDiff, -maxStep, maxStep);
+
+                const dx = Math.cos(aiBrain.curAngle);
+                const dy = Math.sin(aiBrain.curAngle);
+
+                // 體力控管：保留 28 以上才衝刺
+                const sprint = dToTarget > 55 && ai.stamina > 28 && ai.exhaustedTimer <= 0;
+
+                // 靠近矮牆/鑽行架時視距離翻越或滑鏟
+                if (dToTarget > 75 && ai.stamina > 38) {
+                    if (findNearbyLowWall(ai, 14) && Math.random() < 0.08) {
+                        triggerContextAction(ai, dx, dy);
+                    } else if (isNearBar(ai, 12) && Math.random() < 0.14) {
+                        triggerContextAction(ai, dx, dy);
+                    }
+                }
+
+                // 撲抓判定 (含瞄準誤差)
+                if (dToTarget < 78 && dToTarget > 34 && ai.stamina >= 25 && ai.lungeRecoverTimer <= 0) {
+                    if (Math.random() < cfg.lungeProb * dt * 8) {
+                        const err = (Math.random() - 0.5) * 2 * cfg.lungeErr;
+                        const lungeAng = Math.atan2(target.y - ai.y, target.x - ai.x) + err;
+                        triggerContextAction(ai, Math.cos(lungeAng), Math.sin(lungeAng));
+                    }
+                }
+
+                return { dx, dy, sprint };
+            }
+
+            // --- B. AI 當防守方 (逃跑者：16 方向 Context Steering) ---
+            let bestAngle = aiBrain.curAngle;
+            let bestScore = -9999;
+
+            for (let i = 0; i < 16; i++) {
+                const ang = (i / 16) * Math.PI * 2;
+                const vx = Math.cos(ang);
+                const vy = Math.sin(ang);
+                const probe1X = ai.x + vx * 36;
+                const probe1Y = ai.y + vy * 36;
+                const probe2X = ai.x + vx * 76;
+                const probe2Y = ai.y + vy * 76;
+
+                let score = 0;
+
+                // 1. 遠離追逐者
+                const futureDist = dist(probe2X, probe2Y, target.x, target.y);
+                score += (futureDist - dToTarget) * 0.055;
+
+                // 2. 避開四個死角與緊貼邊界
+                const marginDist = Math.min(
+                    probe2X - BOUND_MARGIN,
+                    ARENA_SIZE - BOUND_MARGIN - probe2X,
+                    probe2Y - BOUND_MARGIN,
+                    ARENA_SIZE - BOUND_MARGIN - probe2Y
+                );
+                if (marginDist < 55) score -= (55 - marginDist) * 0.09;
+                const distFromCenter = dist(probe2X, probe2Y, ARENA_SIZE / 2, ARENA_SIZE / 2);
+                if (distFromCenter > 220) score -= (distFromCenter - 220) * 0.035;
+
+                // 3. 避開前方實心障礙
+                if (!isPositionValid(probe1X, probe1Y, PLAYER_RADIUS + 3)) score -= 6.0;
+                if (!isPositionValid(probe2X, probe2Y, PLAYER_RADIUS + 2)) score -= 2.0;
+
+                // 4. 繞柱與斜坡加分
+                for (const ob of OBSTACLES) {
+                    if (ob.type === 'high') {
+                        const ocx = ob.x + ob.w / 2;
+                        const ocy = ob.y + ob.h / 2;
+                        const dWall = dist(probe2X, probe2Y, ocx, ocy);
+                        if (dWall > 42 && dWall < 95 && dist(target.x, target.y, ocx, ocy) < 120) {
+                            score += 1.4 * cfg.evadeSkill;
+                        }
+                    } else if (ob.type === 'ramp' && circleRectIntersect(probe1X, probe1Y, PLAYER_RADIUS, ob)) {
+                        const dot = vx * ob.dirX + vy * ob.dirY;
+                        score += dot > 0.3 ? 2.6 : -3.5;
+                    }
+                }
+
+                // 5. 保持些許慣性避免原地抖動
+                const diffCur = Math.atan2(Math.sin(ang - aiBrain.curAngle), Math.cos(ang - aiBrain.curAngle));
+                score += Math.cos(diffCur) * 0.65;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestAngle = ang;
+                }
+            }
+
+            const turnDiff = Math.atan2(Math.sin(bestAngle - aiBrain.curAngle), Math.cos(bestAngle - aiBrain.curAngle));
+            aiBrain.curAngle += clamp(turnDiff, -10.5 * dt, 10.5 * dt);
+
+            const dx = Math.cos(aiBrain.curAngle);
+            const dy = Math.sin(aiBrain.curAngle);
+
+            // 逃跑體力保留：低於 20 不衝刺避免力竭
+            const sprint = dToTarget < 185 && ai.stamina > 22 && ai.exhaustedTimer <= 0;
+
+            // 危機時使用地形機關或急停變向閃避
+            if (dToTarget < 125 && ai.stamina >= 22) {
+                if (findNearbyLowWall(ai, 16) && Math.random() < 0.16 * cfg.evadeSkill) {
+                    triggerContextAction(ai, dx, dy);
+                } else if (isNearBar(ai, 14) && Math.random() < 0.22 * cfg.evadeSkill) {
+                    triggerContextAction(ai, dx, dy);
+                } else if ((dToTarget < 72 || target.lungeTimer > 0) && ai.jukeCooldown <= 0 && Math.random() < 0.22 * cfg.evadeSkill) {
+                    // 朝垂直於追逐者的開闊側邊急停變向
+                    const awayAng = Math.atan2(ai.y - target.y, ai.x - target.x);
+                    const sideA = awayAng + Math.PI / 2;
+                    const sideB = awayAng - Math.PI / 2;
+                    const ax = ai.x + Math.cos(sideA) * 55;
+                    const ay = ai.y + Math.sin(sideA) * 55;
+                    const pickSide = isPositionValid(ax, ay) ? sideA : sideB;
+                    triggerContextAction(ai, Math.cos(pickSide), Math.sin(pickSide));
+                }
+            }
+
+            return { dx, dy, sprint };
+        }
+
+        // ==========================================
+        // 11. 玩家輸入整合 (鍵盤 + 手機搖桿)
+        // ==========================================
+        function getPlayerInput() {
+            let dx = 0;
+            let dy = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+            if (Math.hypot(touchState.dx, touchState.dy) > 0.08) {
+                dx = touchState.dx;
+                dy = touchState.dy;
+            }
+
+            const sprint = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touchState.sprint);
+            return { dx, dy, sprint };
+        }
+
+        // ==========================================
+        // 12. 主更新迴圈 (Update)
+        // ==========================================
+        function update(dt) {
+            // 粒子更新
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.92;
+                p.vy *= 0.92;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            if (match.state === 'idle' || match.state === 'matchEnd') return;
+
+            // === Guest 模式：傳送輸入給房主 + 平滑插值 ===
+            if (net.mode === 'guest') {
+                const localInput = getPlayerInput();
+                net.syncAccum += dt;
+                if (net.syncAccum >= 0.033) {
+                    net.syncAccum = 0;
+                    sendNet({
+                        type: 'input',
+                        dx: Math.round(localInput.dx * 100) / 100,
+                        dy: Math.round(localInput.dy * 100) / 100,
+                        sprint: localInput.sprint
+                    });
+                }
+
+                const lerpRunner = (runner, target) => {
+                    if (!target) return;
+                    const d = dist(runner.x, runner.y, target.x, target.y);
+                    if (d > 75) {
+                        runner.x = target.x;
+                        runner.y = target.y;
+                    } else {
+                        const alpha = Math.min(1, dt * 22);
+                        runner.x += (target.x - runner.x) * alpha;
+                        runner.y += (target.y - runner.y) * alpha;
+                    }
+                    runner.facingAngle = target.ang;
+                    if (d > 2.5 && match.state === 'chase') recordTrail(runner);
+                    else if (runner.trail.length > 0) runner.trail.shift();
+                };
+
+                lerpRunner(runners.player, net.remoteTargets.player);
+                lerpRunner(runners.ai, net.remoteTargets.ai);
+                updateHUD();
+                return;
+            }
+
+            // === 佈局階段 (3 秒) ===
+            if (match.state === 'setup') {
+                match.setupTimer -= dt;
+                const sec = Math.ceil(match.setupTimer);
+                if (sec > 0 && sec !== match.lastBeepSec) {
+                    match.lastBeepSec = sec;
+                    sfx.beep(false);
+                    broadcastSfx('beep');
+                }
+
+                const evader = runners[match.evaderId];
+                const chaser = runners[match.chaserId];
+                let evaderInput = null;
+                if (match.evaderId === 'player') {
+                    evaderInput = getPlayerInput();
+                } else if (net.mode === 'host') {
+                    evaderInput = net.remoteInput;
+                }
+
+                if (evaderInput) {
+                    moveRunner(evader, { dx: evaderInput.dx, dy: evaderInput.dy, sprint: false }, dt);
+                    if (dist(evader.x, evader.y, chaser.x, chaser.y) < 135) {
+                        const ang = Math.atan2(evader.y - chaser.y, evader.x - chaser.x);
+                        evader.x = chaser.x + Math.cos(ang) * 135;
+                        evader.y = chaser.y + Math.sin(ang) * 135;
+                        resolveArenaAndObstacles(evader, false);
+                    }
+                    evader.stamina = evader.maxStamina;
+                }
+
+                if (match.setupTimer <= 0) {
+                    startChasePhase();
+                }
+
+                updateHUD();
+                if (net.mode === 'host' && net.connected) {
+                    net.syncAccum += dt;
+                    if (net.syncAccum >= 0.033) {
+                        net.syncAccum = 0;
+                        sendHostSnapshot();
+                    }
+                }
+                return;
+            }
+
+            // === 追逐階段 ===
+            if (match.state === 'chase') {
+                match.timer = Math.max(0, match.timer - dt);
+
+                if (match.timer <= 5.0 && match.timer > 0) {
+                    const sec = Math.ceil(match.timer);
+                    if (sec !== match.lastBeepSec) {
+                        match.lastBeepSec = sec;
+                        sfx.beep(true);
+                        broadcastSfx('beepUrgent');
+                    }
+                }
+
+                const pInput = getPlayerInput();
+                const secondInput = net.mode === 'host' ? net.remoteInput : updateAI(dt);
+
+                moveRunner(runners.player, pInput, dt);
+                moveRunner(runners.ai, secondInput, dt);
+
+                const chaser = runners[match.chaserId];
+                const evader = runners[match.evaderId];
+                const tagDist = PLAYER_RADIUS * 2 + (chaser.lungeTimer > 0 ? 7 : 1);
+
+                if (dist(chaser.x, chaser.y, evader.x, evader.y) <= tagDist) {
+                    spawnParticles(evader.x, evader.y, '#fbbf24', 24, 210);
+                    endRound('tag_win');
+                    return;
+                }
+
+                if (match.timer <= 0) {
+                    spawnParticles(evader.x, evader.y, TEAM_COLORS[evader.id].main, 24, 190);
+                    endRound('evade_win');
+                    return;
+                }
+
+                updateHUD();
+                if (net.mode === 'host' && net.connected) {
+                    net.syncAccum += dt;
+                    if (net.syncAccum >= 0.033) {
+                        net.syncAccum = 0;
+                        sendHostSnapshot();
+                    }
+                }
+                return;
+            }
+
+            // === 回合結算緩衝 ===
+            if (match.state === 'roundEnd') {
+                match.roundEndTimer -= dt;
+                if (match.roundEndTimer <= 0 && match.pendingNext) {
+                    const fn = match.pendingNext;
+                    match.pendingNext = null;
+                    fn();
+                }
+            }
+        }
+
+        // ==========================================
+        // 13. 畫布繪製 (Render)
+        // ==========================================
+        function drawArenaBoundsAndLabels() {
+            const localIsDefending = match.evaderId === getLocalId();
+            const borderColor = localIsDefending ? '#10b981' : '#f59e0b';
+            const labelText = localIsDefending ? '🛡️ 防守局（逃跑）' : '⚡ 攻擊局（抓人）';
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, ARENA_SIZE, BOUND_MARGIN);
+            ctx.fillRect(0, ARENA_SIZE - BOUND_MARGIN, ARENA_SIZE, BOUND_MARGIN);
+            ctx.fillRect(0, 0, BOUND_MARGIN, ARENA_SIZE);
+            ctx.fillRect(ARENA_SIZE - BOUND_MARGIN, 0, BOUND_MARGIN, ARENA_SIZE);
+
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(BOUND_MARGIN, BOUND_MARGIN, ARENA_SIZE - BOUND_MARGIN * 2, ARENA_SIZE - BOUND_MARGIN * 2);
+
+            ctx.save();
+            ctx.fillStyle = localIsDefending ? '#6ee7b7' : '#fcd34d';
+            ctx.font = '900 12px "Noto Sans TC", Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // 上、下邊牆標註
+            ctx.fillText(labelText, ARENA_SIZE / 2, BOUND_MARGIN / 2 + 1);
+            ctx.fillText(labelText, ARENA_SIZE / 2, ARENA_SIZE - BOUND_MARGIN / 2 + 1);
+
+            // 左邊牆標註
+            ctx.save();
+            ctx.translate(BOUND_MARGIN / 2, ARENA_SIZE / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(labelText, 0, 1);
+            ctx.restore();
+
+            // 右邊牆標註
+            ctx.save();
+            ctx.translate(ARENA_SIZE - BOUND_MARGIN / 2, ARENA_SIZE / 2);
+            ctx.rotate(Math.PI / 2);
+            ctx.fillText(labelText, 0, 1);
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawFloorGrid() {
+            ctx.fillStyle = '#0b1220';
+            ctx.fillRect(BOUND_MARGIN, BOUND_MARGIN, ARENA_SIZE - BOUND_MARGIN * 2, ARENA_SIZE - BOUND_MARGIN * 2);
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = 1;
+            const step = 46;
+            ctx.beginPath();
+            for (let x = BOUND_MARGIN + step; x < ARENA_SIZE - BOUND_MARGIN; x += step) {
+                ctx.moveTo(x, BOUND_MARGIN);
+                ctx.lineTo(x, ARENA_SIZE - BOUND_MARGIN);
+            }
+            for (let y = BOUND_MARGIN + step; y < ARENA_SIZE - BOUND_MARGIN; y += step) {
+                ctx.moveTo(BOUND_MARGIN, y);
+                ctx.lineTo(ARENA_SIZE - BOUND_MARGIN, y);
+            }
+            ctx.stroke();
+
+            // 攻擊方起跑板
+            ctx.save();
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.fillRect(CHASER_PLATE.x, CHASER_PLATE.y, CHASER_PLATE.w, CHASER_PLATE.h);
+            ctx.strokeRect(CHASER_PLATE.x, CHASER_PLATE.y, CHASER_PLATE.w, CHASER_PLATE.h);
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.75)';
+            ctx.font = 'bold 9px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('起跑', CHASER_PLATE.x + CHASER_PLATE.w / 2, CHASER_PLATE.y + CHASER_PLATE.h / 2);
+            ctx.restore();
+        }
+
+        function drawObstacles() {
+            for (const ob of OBSTACLES) {
+                ctx.save();
+                if (ob.type === 'high') {
+                    // 高牆 / 實心柱：深灰框內畫醒目紅叉叉
+                    ctx.fillStyle = '#1e293b';
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 2.5;
+                    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+                    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 3.2;
+                    ctx.lineCap = 'round';
+                    const pad = 7;
+                    ctx.beginPath();
+                    ctx.moveTo(ob.x + pad, ob.y + pad);
+                    ctx.lineTo(ob.x + ob.w - pad, ob.y + ob.h - pad);
+                    ctx.moveTo(ob.x + ob.w - pad, ob.y + pad);
+                    ctx.lineTo(ob.x + pad, ob.y + ob.h - pad);
+                    ctx.stroke();
+                } else if (ob.type === 'low') {
+                    // 矮牆 / 跨欄：實心灰白帶立體高光與陰影
+                    const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x, ob.y + ob.h);
+                    grad.addColorStop(0, '#f1f5f9');
+                    grad.addColorStop(0.55, '#cbd5e1');
+                    grad.addColorStop(1, '#94a3b8');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 2);
+
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+                } else if (ob.type === 'bar') {
+                    // 鑽行架：中空紅白菱格網 + 紅框 + 四角鉚釘
+                    ctx.beginPath();
+                    ctx.rect(ob.x, ob.y, ob.w, ob.h);
+                    ctx.clip();
+
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+
+                    const step = 12;
+                    ctx.lineWidth = 1.4;
+                    for (let x = ob.x - ob.h; x < ob.x + ob.w + ob.h; x += step) {
+                        ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+                        ctx.beginPath();
+                        ctx.moveTo(x, ob.y);
+                        ctx.lineTo(x + ob.h, ob.y + ob.h);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+                        ctx.beginPath();
+                        ctx.moveTo(x + ob.h, ob.y);
+                        ctx.lineTo(x, ob.y + ob.h);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 2.2;
+                    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+                    ctx.fillStyle = '#f8fafc';
+                    const rivets = [
+                        [ob.x + 3, ob.y + 3],
+                        [ob.x + ob.w - 3, ob.y + 3],
+                        [ob.x + 3, ob.y + ob.h - 3],
+                        [ob.x + ob.w - 3, ob.y + ob.h - 3]
+                    ];
+                    for (const [rx, ry] of rivets) {
+                        ctx.beginPath();
+                        ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                } else if (ob.type === 'ramp') {
+                    // 單向加速斜坡
+                    const gx1 = ob.dirX > 0 ? ob.x : ob.x + ob.w;
+                    const gx2 = ob.dirX > 0 ? ob.x + ob.w : ob.x;
+                    const grad = ctx.createLinearGradient(gx1, ob.y, gx2, ob.y);
+                    grad.addColorStop(0, 'rgba(99, 102, 241, 0.55)');
+                    grad.addColorStop(1, 'rgba(34, 211, 238, 0.2)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+
+                    ctx.strokeStyle = 'rgba(129, 140, 248, 0.85)';
+                    ctx.lineWidth = 1.8;
+                    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+
+                    ctx.fillStyle = '#e0e7ff';
+                    ctx.font = '900 16px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(ob.dirX > 0 ? '» »' : '« «', ob.x + ob.w / 2, ob.y + ob.h / 2 + 1);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawRunner(runner) {
+            const theme = TEAM_COLORS[runner.id];
+            const isChaser = match.chaserId === runner.id;
+            const r = PLAYER_RADIUS;
+
+            // 殘影
+            for (let i = 0; i < runner.trail.length; i++) {
+                const t = runner.trail[i];
+                const alpha = ((i + 1) / runner.trail.length) * 0.28;
+                ctx.fillStyle = theme.main;
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, r * (0.55 + (i / runner.trail.length) * 0.35), 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 攻擊方抓取感應圈
+            if (isChaser && match.state === 'chase') {
+                ctx.save();
+                ctx.strokeStyle = runner.lungeTimer > 0 ? 'rgba(251, 191, 36, 0.95)' : theme.glow;
+                ctx.lineWidth = runner.lungeTimer > 0 ? 2.5 : 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(runner.x, runner.y, r + (runner.lungeTimer > 0 ? 10 : 5), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 身體縮放（翻越略放大、滑鏟略縮小）
+            const scale = runner.vaultTimer > 0 ? 1.24 : (runner.slideTimer > 0 ? 0.82 : 1.0);
+            const drawR = r * scale;
+
+            ctx.save();
+            ctx.shadowColor = theme.glow;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = runner.exhaustedTimer > 0 ? '#64748b' : theme.main;
+            ctx.beginPath();
+            ctx.arc(runner.x, runner.y, drawR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 外環與朝向指標
+            ctx.strokeStyle = runner.lungeRecoverTimer > 0 ? '#ef4444' : '#ffffff';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(runner.x, runner.y, drawR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const tipX = runner.x + Math.cos(runner.facingAngle) * (drawR + 4);
+            const tipY = runner.y + Math.sin(runner.facingAngle) * (drawR + 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(tipX, tipY, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 圓心隊員編號 (1~5)
+            ctx.fillStyle = '#020617';
+            ctx.font = '900 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(runner.memberNumber), runner.x, runner.y + 0.5);
+
+            // 角色腳下體力弧條
+            const stamPct = clamp(runner.stamina / 100, 0, 1);
+            ctx.strokeStyle = runner.exhaustedTimer > 0 ? '#ef4444' : theme.light;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(runner.x, runner.y, drawR + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * stamPct);
+            ctx.stroke();
+
+            // 頭頂標籤 (你 #1 / AI #1 / 對手 #1)
+            const tagText = `${getTeamLabel(runner.id)} #${runner.memberNumber}`;
+            ctx.fillStyle = theme.light;
+            ctx.font = 'bold 10px "Noto Sans TC", Inter, sans-serif';
+            ctx.fillText(tagText, runner.x, runner.y - drawR - 10);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, ARENA_SIZE, ARENA_SIZE);
+            drawArenaBoundsAndLabels();
+            drawFloorGrid();
+            drawObstacles();
+
+            // 粒子特效
+            for (const p of particles) {
+                ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            drawRunner(runners.player);
+            drawRunner(runners.ai);
+
+            // 佈局階段中央大倒數
+            if (match.state === 'setup') {
+                const countNum = Math.max(1, Math.ceil(match.setupTimer));
+                ctx.save();
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+                ctx.beginPath();
+                ctx.arc(ARENA_SIZE / 2, ARENA_SIZE / 2, 46, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 44px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(countNum), ARENA_SIZE / 2, ARENA_SIZE / 2 + 2);
+
+                if (match.evaderId === getLocalId()) {
+                    ctx.fillStyle = '#67e8f9';
+                    ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+                    ctx.fillText('防守局佈局：移動或點擊空地選起跑點', ARENA_SIZE / 2, ARENA_SIZE / 2 + 68);
+                }
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 14. HUD 與手機動態動作鍵更新
+        // ==========================================
+        function updateHUD() {
+            ui.playerScoreText.textContent = String(match.scores.player);
+            ui.aiScoreText.textContent = String(match.scores.ai);
+            ui.playerMemberBadge.textContent = `#${runners.player.memberNumber}`;
+            ui.aiMemberBadge.textContent = `#${runners.ai.memberNumber}`;
+
+            const pDef = match.evaderId === 'player';
+            ui.playerRoleBadge.textContent = pDef ? '🛡️ 防守' : '⚡ 攻擊';
+            ui.playerRoleBadge.className = pDef
+                ? 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                : 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+
+            ui.aiRoleBadge.textContent = !pDef ? '🛡️ 防守' : '⚡ 攻擊';
+            ui.aiRoleBadge.className = !pDef
+                ? 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                : 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+
+            const updateStamUI = (runner, bar, cap, mask, txt, fat) => {
+                bar.style.width = `${clamp(runner.stamina, 0, 100)}%`;
+                cap.style.left = `${runner.maxStamina}%`;
+                mask.style.width = `${100 - runner.maxStamina}%`;
+                txt.textContent = runner.exhaustedTimer > 0
+                    ? '喘氣力竭中...'
+                    : `體力 ${Math.round(runner.stamina)}/${runner.maxStamina}`;
+                fat.textContent = `上限 ${runner.maxStamina}%`;
+            };
+
+            updateStamUI(runners.player, ui.playerStaminaBar, ui.playerMaxCapLine, ui.playerFatigueMask, ui.playerStaminaText, ui.playerFatigueText);
+            updateStamUI(runners.ai, ui.aiStaminaBar, ui.aiMaxCapLine, ui.aiFatigueMask, ui.aiStaminaText, ui.aiFatigueText);
+
+            ui.roundBadge.textContent = match.suddenDeath
+                ? `SUDDEN DEATH ${match.sdStage}/2`
+                : `ROUND ${match.round} / ${REGULAR_ROUNDS}`;
+
+            ui.timerDisplay.textContent = match.timer.toFixed(2);
+            const isUrgent = match.state === 'chase' && match.timer <= 5.0;
+            ui.timerDisplay.classList.toggle('timer-urgent', isUrgent);
+
+            const phaseMap = {
+                idle: '等待開始',
+                setup: `佈局倒數 ${Math.max(1, Math.ceil(match.setupTimer))}s`,
+                chase: (match.evaderId === getLocalId()) ? '防守局：撐住倒數！' : '攻擊局：抓到對手！',
+                roundEnd: '回合結算中',
+                matchEnd: '比賽結束'
+            };
+            ui.phaseDisplay.textContent = phaseMap[match.state] || '';
+
+            updateTouchActionButton();
+        }
+
+        function updateTouchActionButton() {
+            const localId = getLocalId();
+            const p = runners[localId];
+            const isEvader = match.evaderId === localId;
+            let icon = isEvader ? '🌀' : '⚡';
+            let label = isEvader ? '變向' : '撲抓';
+            let btnGrad = isEvader
+                ? 'from-emerald-500 to-teal-700 shadow-[0_0_20px_rgba(16,185,129,0.45)]'
+                : 'from-amber-500 to-orange-600 shadow-[0_0_20px_rgba(245,158,11,0.5)]';
+
+            if (match.state === 'chase') {
+                if (findNearbyLowWall(p, 18)) {
+                    icon = '🧗';
+                    label = '翻越';
+                    btnGrad = 'from-slate-200 to-slate-400 shadow-[0_0_20px_rgba(226,232,240,0.5)]';
+                } else if (isNearBar(p, 16)) {
+                    icon = '💨';
+                    label = '滑鏟';
+                    btnGrad = 'from-red-500 to-rose-700 shadow-[0_0_20px_rgba(239,68,68,0.5)]';
+                }
+            }
+
+            ui.touchActionIcon.textContent = icon;
+            ui.touchActionLabel.textContent = label;
+            const textColor = label === '翻越' ? 'text-slate-950' : 'text-white';
+            ui.touchActionBtn.className = `touch-zone w-[88px] h-[88px] sm:w-[94px] sm:h-[94px] rounded-full bg-gradient-to-br ${btnGrad} border-2 border-white/80 flex flex-col items-center justify-center ${textColor} active:scale-95 transition-transform`;
+        }
+
+        function triggerLocalAction() {
+            const { dx, dy } = getPlayerInput();
+            if (net.mode === 'guest') {
+                sendNet({ type: 'action', dx, dy });
+            } else {
+                triggerContextAction(runners.player, dx, dy);
+            }
+        }
+
+        // ==========================================
+        // 15. 事件監聽 (鍵盤 / 畫布點選 / 手機觸控 / 連線大廳)
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                if (document.activeElement !== ui.joinCodeInput) e.preventDefault();
+            }
+            const wasDown = keys[e.code];
+            keys[e.code] = true;
+            if (e.code === 'Space' && !wasDown && document.activeElement !== ui.joinCodeInput) {
+                sfx.init();
+                triggerLocalAction();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const localId = getLocalId();
+            if (match.state !== 'setup' || match.evaderId !== localId) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * ARENA_SIZE;
+            const y = ((e.clientY - rect.top) / rect.height) * ARENA_SIZE;
+            if (net.mode === 'guest') {
+                sendNet({ type: 'setupTap', x, y });
+                return;
+            }
+            const chaser = runners.ai;
+            if (isPositionValid(x, y) && dist(x, y, chaser.x, chaser.y) >= 135) {
+                runners.player.x = x;
+                runners.player.y = y;
+                spawnParticles(x, y, TEAM_COLORS.player.main, 8, 80);
+            }
+        });
+
+        // 虛擬搖桿多點觸控
+        function updateJoystickFromPoint(clientX, clientY) {
+            const rect = ui.joystickBase.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width * 0.36;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const d = Math.hypot(dx, dy);
+            if (d > maxR) {
+                dx = (dx / d) * maxR;
+                dy = (dy / d) * maxR;
+            }
+            ui.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            touchState.dx = dx / maxR;
+            touchState.dy = dy / maxR;
+        }
+
+        function resetJoystick() {
+            touchState.joyPointerId = null;
+            touchState.dx = 0;
+            touchState.dy = 0;
+            ui.joystickKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        ui.joystickBase.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            sfx.init();
+            touchState.joyPointerId = e.pointerId;
+            try { ui.joystickBase.setPointerCapture(e.pointerId); } catch (err) {}
+            updateJoystickFromPoint(e.clientX, e.clientY);
+        });
+
+        ui.joystickBase.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== touchState.joyPointerId) return;
+            e.preventDefault();
+            updateJoystickFromPoint(e.clientX, e.clientY);
+        });
+
+        ui.joystickBase.addEventListener('pointerup', (e) => {
+            if (e.pointerId === touchState.joyPointerId) resetJoystick();
+        });
+        ui.joystickBase.addEventListener('pointercancel', (e) => {
+            if (e.pointerId === touchState.joyPointerId) resetJoystick();
+        });
+
+        // 衝刺鍵
+        ui.touchSprintBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            sfx.init();
+            touchState.sprint = true;
+            ui.touchSprintBtn.classList.add('touch-btn-active');
+        });
+        const releaseSprint = () => {
+            touchState.sprint = false;
+            ui.touchSprintBtn.classList.remove('touch-btn-active');
+        };
+        ui.touchSprintBtn.addEventListener('pointerup', releaseSprint);
+        ui.touchSprintBtn.addEventListener('pointercancel', releaseSprint);
+        ui.touchSprintBtn.addEventListener('pointerleave', releaseSprint);
+
+        // 情境動作鍵
+        ui.touchActionBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            sfx.init();
+            ui.touchActionBtn.classList.add('touch-btn-active');
+            triggerLocalAction();
+        });
+        const releaseAction = () => ui.touchActionBtn.classList.remove('touch-btn-active');
+        ui.touchActionBtn.addEventListener('pointerup', releaseAction);
+        ui.touchActionBtn.addEventListener('pointercancel', releaseAction);
+
+        // 大廳分頁切換
+        function switchLobbyTab(tab) {
+            const isOnline = tab === 'online';
+            ui.aiModePanel.classList.toggle('hidden', isOnline);
+            ui.onlineModePanel.classList.toggle('hidden', !isOnline);
+            ui.tabAiBtn.className = !isOnline
+                ? 'btn-sport py-2 rounded-lg text-xs font-black bg-orange-500 text-white cursor-pointer'
+                : 'btn-sport py-2 rounded-lg text-xs font-black bg-transparent text-slate-300 hover:bg-slate-800 cursor-pointer';
+            ui.tabOnlineBtn.className = isOnline
+                ? 'btn-sport py-2 rounded-lg text-xs font-black bg-cyan-500 text-slate-950 cursor-pointer'
+                : 'btn-sport py-2 rounded-lg text-xs font-black bg-transparent text-slate-300 hover:bg-slate-800 cursor-pointer';
+        }
+
+        ui.tabAiBtn.addEventListener('click', () => {
+            cleanupPeer(true);
+            ui.roomCodeBox.classList.add('hidden');
+            switchLobbyTab('ai');
+        });
+        ui.tabOnlineBtn.addEventListener('click', () => switchLobbyTab('online'));
+        ui.createRoomBtn.addEventListener('click', hostCreateRoom);
+        ui.joinRoomBtn.addEventListener('click', guestJoinRoom);
+
+        ui.copyRoomBtn.addEventListener('click', () => {
+            if (!net.roomCode) return;
+            const tmp = document.createElement('textarea');
+            tmp.value = net.roomCode;
+            tmp.style.position = 'fixed';
+            tmp.style.opacity = '0';
+            document.body.appendChild(tmp);
+            tmp.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(tmp);
+            ui.copyRoomBtn.textContent = '✅ 已複製';
+            setTimeout(() => { ui.copyRoomBtn.textContent = '📋 複製'; }, 1500);
+        });
+
+        ui.leaveRoomBtn.addEventListener('click', () => {
+            cleanupPeer(true);
+            match.state = 'idle';
+            hideBanner(true);
+            ui.modeTabs.classList.remove('hidden');
+            ui.modalStats.classList.add('hidden');
+            ui.modalTitle.textContent = '競技鬼抓人：THE QUAD';
+            ui.modalSubtitle.innerHTML = '10 回合制、每回合 20 秒極限攻防。<br /><span class="text-cyan-300 font-semibold">唯有防守逃脫能得分</span>，贏家留場體力上限 -15%，敗方換新隊員！';
+            ui.startMatchBtn.textContent = '開始對戰';
+            ui.roomCodeBox.classList.add('hidden');
+            switchLobbyTab('online');
+            setOnlineStatus('已離開房間，可重新開房或切換單人模式', 'slate');
+            ui.overlayModal.classList.remove('opacity-0', 'pointer-events-none');
+            renderMatchupBoard();
+        });
+
+        ui.startMatchBtn.addEventListener('click', () => {
+            if (net.mode === 'guest') {
+                sendNet({ type: 'rematchReq' });
+                ui.startMatchBtn.textContent = '已送出請求，等待房主開局...';
+            } else {
+                startNewMatch();
+            }
+        });
+
+        ui.restartBtn.addEventListener('click', () => {
+            if (net.mode === 'guest') {
+                sendNet({ type: 'rematchReq' });
+            } else {
+                startNewMatch();
+            }
+        });
+
+        // AI 難度切換
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                match.difficulty = btn.dataset.diff;
+                document.querySelectorAll('.diff-btn').forEach((b) => {
+                    const active = b.dataset.diff === match.difficulty;
+                    b.className = active
+                        ? 'diff-btn btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white cursor-pointer'
+                        : 'diff-btn btn-sport px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
+                });
+            });
+        });
+
+        // 觸控開關 & 音效開關
+        ui.touchToggleBtn.addEventListener('click', () => {
+            touchState.visible = !touchState.visible;
+            ui.touchControlsPanel.classList.toggle('hidden', !touchState.visible);
+            ui.touchToggleBtn.textContent = touchState.visible ? '📱 觸控：開' : '📱 觸控：關';
+        });
+
+        ui.soundToggleBtn.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            ui.soundToggleBtn.textContent = sfx.enabled ? '🔊 音效：開' : '🔇 音效：關';
+        });
+
+        window.addEventListener('resize', () => {
+            renderMatchupBoard();
+        });
+
+        // ==========================================
+        // 16. 遊戲主迴圈與啟動
+        // ==========================================
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+            lastTime = now;
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function initGame() {
+            resetRunnerForRound(runners.player, 492, 300, Math.PI);
+            resetRunnerForRound(
+                runners.ai,
+                CHASER_PLATE.x + CHASER_PLATE.w / 2,
+                CHASER_PLATE.y + CHASER_PLATE.h / 2,
+                0
+            );
+            updateTeamLabelsUI();
+            updateHUD();
+            renderMatchupBoard();
+            requestAnimationFrame(gameLoop);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    })();
+    </script>
+</body>
+</html>
+```
