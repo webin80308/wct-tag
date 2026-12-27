@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -184,13 +183,13 @@
                 <div id="overlayModal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20 transition-opacity duration-200 overflow-y-auto">
                     <div class="inline-block px-3 py-1 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-bold tracking-widest mb-1.5">WORLD CHASE TAG 2D</div>
                     <h1 id="modalTitle" class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-1.5">競技鬼抓人：THE QUAD</h1>
-                    <p id="modalSubtitle" class="text-xs sm:text-sm text-slate-300 max-w-md mb-4 leading-relaxed">
+                    <p id="modalSubtitle" class="text-xs sm:text-sm text-slate-300 max-w-md mb-3.5 leading-relaxed">
                         10 回合制、每回合 20 秒極限攻防。<br />
                         <span class="text-cyan-300 font-semibold">唯有防守逃脫能得分</span>，贏家留場體力上限 -15%，敗方換新隊員！
                     </p>
 
                     <!-- 模式切換分頁：單人 AI / 雙人手機連線 -->
-                    <div id="modeTabs" class="w-full max-w-xs grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 mb-3.5">
+                    <div id="modeTabs" class="w-full max-w-xs grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 mb-3">
                         <button id="tabAiBtn" type="button" class="btn-sport py-2 rounded-lg text-xs font-black bg-orange-500 text-white cursor-pointer">
                             🤖 單人打 AI
                         </button>
@@ -220,19 +219,34 @@
 
                     <!-- 雙人手機連線區塊 (PeerJS 免伺服器 4 碼房號) -->
                     <div id="onlineModePanel" class="hidden w-full max-w-xs bg-slate-900/90 border border-cyan-500/35 rounded-2xl p-3.5 flex flex-col gap-2.5 text-left">
+                        <!-- LINE / App 內建瀏覽器警告 -->
+                        <div id="inAppBrowserWarn" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl px-2.5 py-2 text-[11px] text-amber-200 leading-snug">
+                            ⚠️ 偵測到 LINE／App 內建瀏覽器，可能阻擋連線！請點選單改用 <strong>Chrome</strong> 或 <strong>Safari</strong> 開啟。
+                        </div>
+
                         <!-- 開新房間 -->
                         <div class="flex flex-col gap-2">
                             <button id="createRoomBtn" type="button" class="btn-sport w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-sm shadow-lg shadow-cyan-600/25 cursor-pointer">
                                 🏠 建立房間（取得 4 碼房號）
                             </button>
-                            <div id="roomCodeBox" class="hidden bg-slate-950/90 border border-cyan-400/50 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="text-[10px] text-slate-400 font-bold">你的房間號碼（你是青藍隊）</div>
-                                    <div id="roomCodeText" class="text-2xl font-black tracking-[0.22em] text-cyan-300 tabular-nums">----</div>
+                            <div id="roomCodeBox" class="hidden bg-slate-950/90 border border-cyan-400/50 rounded-xl p-2.5 flex flex-col gap-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-[10px] text-slate-400 font-bold">你的房間號碼（你是青藍隊）</div>
+                                        <div id="roomCodeText" class="text-2xl font-black tracking-[0.22em] text-cyan-300 tabular-nums">----</div>
+                                    </div>
+                                    <div class="flex flex-col gap-1">
+                                        <button id="copyRoomBtn" type="button" class="btn-sport px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[11px] font-bold cursor-pointer">
+                                            📋 複製房號
+                                        </button>
+                                        <button id="copyLinkBtn" type="button" class="btn-sport px-2.5 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 text-[11px] font-bold cursor-pointer">
+                                            🔗 複製連結
+                                        </button>
+                                    </div>
                                 </div>
-                                <button id="copyRoomBtn" type="button" class="btn-sport px-3 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-xs font-bold cursor-pointer">
-                                    📋 複製
-                                </button>
+                                <div class="text-[10px] text-slate-400 leading-snug">
+                                    💡 切去傳訊息後請<strong>切回本頁保持開啟</strong>，系統會自動保持房間活躍。
+                                </div>
                             </div>
                         </div>
 
@@ -251,8 +265,8 @@
                         </div>
 
                         <!-- 連線狀態訊息 -->
-                        <div id="onlineStatusText" class="text-[11px] font-semibold text-slate-300 text-center min-h-[16px]">
-                            免伺服器直連：兩人各用手機打開本頁即可對戰
+                        <div id="onlineStatusText" class="text-[11px] font-semibold text-slate-300 text-center min-h-[16px] leading-snug">
+                            免伺服器直連：請用 Chrome / Safari 開啟並輸入房號
                         </div>
                     </div>
                 </div>
@@ -418,27 +432,20 @@
 
         // 四種核心障礙物配置 (符合零死胡同原則)
         const OBSTACLES = [
-            // 中央複合核心：實心柱 + 雙側矮牆
             { type: 'high', x: 274, y: 274, w: 52, h: 52 },
             { type: 'low',  x: 278, y: 204, w: 44, h: 20 },
             { type: 'low',  x: 278, y: 376, w: 44, h: 20 },
-
-            // 左上 / 左下象限
             { type: 'high', x: 146, y: 128, w: 44, h: 44 },
             { type: 'bar',  x: 136, y: 422, w: 72, h: 26 },
-
-            // 右上 / 右下象限
             { type: 'bar',  x: 392, y: 152, w: 72, h: 26 },
             { type: 'high', x: 410, y: 428, w: 44, h: 44 },
-
-            // 外圍跨欄與單向加速斜坡
             { type: 'low',  x: 196, y: 276, w: 20, h: 48 },
             { type: 'low',  x: 384, y: 276, w: 20, h: 48 },
             { type: 'ramp', x: 264, y: 88,  w: 72, h: 36, dirX: 1,  dirY: 0 },
             { type: 'ramp', x: 264, y: 476, w: 72, h: 36, dirX: -1, dirY: 0 }
         ];
 
-        // AI 三段難度參數 (已平衡校調：追逐者有慣性與體力管理，逃跑者採 16 方向 Context Steering)
+        // AI 三段難度參數
         const AI_CONFIG = {
             easy:     { chaseSpeedMul: 0.96, turnRate: 5.2, lungeErr: 0.34, lungeProb: 0.35, reaction: 0.24, evadeSkill: 0.65 },
             standard: { chaseSpeedMul: 1.02, turnRate: 6.8, lungeErr: 0.18, lungeProb: 0.62, reaction: 0.14, evadeSkill: 0.85 },
@@ -544,10 +551,12 @@
             tabOnlineBtn: document.getElementById('tabOnlineBtn'),
             aiModePanel: document.getElementById('aiModePanel'),
             onlineModePanel: document.getElementById('onlineModePanel'),
+            inAppBrowserWarn: document.getElementById('inAppBrowserWarn'),
             createRoomBtn: document.getElementById('createRoomBtn'),
             roomCodeBox: document.getElementById('roomCodeBox'),
             roomCodeText: document.getElementById('roomCodeText'),
             copyRoomBtn: document.getElementById('copyRoomBtn'),
+            copyLinkBtn: document.getElementById('copyLinkBtn'),
             joinCodeInput: document.getElementById('joinCodeInput'),
             joinRoomBtn: document.getElementById('joinRoomBtn'),
             onlineStatusText: document.getElementById('onlineStatusText'),
@@ -606,7 +615,7 @@
             difficulty: 'standard',
             round: 1,
             suddenDeath: false,
-            sdStage: 0, // 1 or 2
+            sdStage: 0,
             sdTimes: { player: 0, ai: 0 },
             scores: { player: 0, ai: 0 },
             evaderId: 'player',
@@ -616,7 +625,7 @@
             roundEndTimer: 0,
             lastBeepSec: -1,
             pendingNext: null,
-            history: [] // { roundLabel, chaserId, evaderId, chaserNum, evaderNum, winnerId, scored }
+            history: []
         };
 
         const aiBrain = {
@@ -638,15 +647,29 @@
         };
 
         // ==========================================
-        // 4. PeerJS 免伺服器 1v1 手機連線模組
+        // 4. PeerJS 免伺服器 1v1 手機連線模組 (強化版)
         // ==========================================
         const PEER_PREFIX = 'wct-quad-room-';
+        const PEER_OPTIONS = {
+            debug: 0,
+            pingInterval: 5000,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:stun.cloudflare.com:3478' }
+                ]
+            }
+        };
+
         const net = {
             mode: 'ai', // 'ai' | 'host' | 'guest'
             peer: null,
             conn: null,
             roomCode: '',
             connected: false,
+            connectTimeout: null,
             syncAccum: 0,
             lastSentHistoryLen: -1,
             remoteInput: { dx: 0, dy: 0, sprint: false },
@@ -713,11 +736,19 @@
                 amber: 'text-amber-300',
                 red: 'text-red-400'
             };
-            ui.onlineStatusText.className = `text-[11px] font-semibold text-center min-h-[16px] ${colors[tone] || colors.slate}`;
+            ui.onlineStatusText.className = `text-[11px] font-semibold text-center min-h-[16px] leading-snug ${colors[tone] || colors.slate}`;
             ui.onlineStatusText.textContent = msg;
         }
 
+        function clearConnectTimeout() {
+            if (net.connectTimeout) {
+                clearTimeout(net.connectTimeout);
+                net.connectTimeout = null;
+            }
+        }
+
         function cleanupPeer(backToAi = true) {
+            clearConnectTimeout();
             if (net.conn) {
                 try { net.conn.close(); } catch (e) {}
                 net.conn = null;
@@ -739,7 +770,26 @@
 
         function bindConnectionEvents(conn) {
             net.conn = conn;
+
+            // 監聽 WebRTC ICE 狀態，立即回報防火牆阻擋
+            const attachIceMonitor = () => {
+                if (!conn.peerConnection) return;
+                conn.peerConnection.oniceconnectionstatechange = () => {
+                    const st = conn.peerConnection ? conn.peerConnection.iceConnectionState : '';
+                    if (st === 'checking') {
+                        setOnlineStatus('⏳ 正在建立 P2P 通道（ICE 穿透中）...', 'cyan');
+                    } else if (st === 'failed' && !net.connected) {
+                        clearConnectTimeout();
+                        setOnlineStatus('❌ P2P 被行動網路防火牆阻擋，建議兩人連同一個 Wi-Fi 或交換由另一方建房！', 'red');
+                        cleanupPeer(true);
+                    }
+                };
+            };
+            attachIceMonitor();
+            setTimeout(attachIceMonitor, 350);
+
             conn.on('open', () => {
+                clearConnectTimeout();
                 net.connected = true;
                 setOnlineStatus('✅ 已連線！即將開始對戰...', 'emerald');
                 updateTeamLabelsUI();
@@ -806,7 +856,8 @@
             });
 
             conn.on('error', () => {
-                setOnlineStatus('❌ 連線發生錯誤，請檢查網路後重試', 'red');
+                clearConnectTimeout();
+                setOnlineStatus('❌ 通道建立失敗，建議確認網路後重試', 'red');
             });
         }
 
@@ -820,16 +871,35 @@
             net.mode = 'host';
             const code = String(Math.floor(1000 + Math.random() * 9000));
             net.roomCode = code;
-            setOnlineStatus('⏳ 正在建立房間...', 'cyan');
+            setOnlineStatus('⏳ 正在連線信令伺服器並建立房間...', 'cyan');
 
             try {
-                const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+                const peer = new Peer(PEER_PREFIX + code, PEER_OPTIONS);
                 net.peer = peer;
 
+                net.connectTimeout = setTimeout(() => {
+                    if (net.mode === 'host' && !net.connected && peer && !peer.open) {
+                        setOnlineStatus('❌ 無法連上信令伺服器，請確認網路或稍後再試', 'red');
+                        cleanupPeer(true);
+                    }
+                }, 10000);
+
                 peer.on('open', () => {
+                    clearConnectTimeout();
                     ui.roomCodeText.textContent = code;
                     ui.roomCodeBox.classList.remove('hidden');
-                    setOnlineStatus(`📡 房間 ${code} 已就緒！請朋友在手機輸入房號加入`, 'cyan');
+                    setOnlineStatus(`📡 房間 ${code} 已就緒！等待朋友加入（請保持此畫面開啟）`, 'cyan');
+                });
+
+                peer.on('disconnected', () => {
+                    if (net.mode === 'host' && !net.connected && peer && !peer.destroyed) {
+                        setOnlineStatus('🔄 信令暫時中斷，正在自動重連房間...', 'amber');
+                        setTimeout(() => {
+                            if (peer && !peer.destroyed && peer.disconnected) {
+                                try { peer.reconnect(); } catch (e) {}
+                            }
+                        }, 800);
+                    }
                 });
 
                 peer.on('connection', (conn) => {
@@ -837,18 +907,22 @@
                         conn.close();
                         return;
                     }
+                    setOnlineStatus('⏳ 對手已連入，正在完成通道握手...', 'cyan');
                     bindConnectionEvents(conn);
                 });
 
                 peer.on('error', (err) => {
+                    clearConnectTimeout();
                     if (err && err.type === 'unavailable-id') {
                         hostCreateRoom();
+                    } else if (err && err.type === 'network') {
+                        setOnlineStatus('❌ 網路不穩，請切回本頁後重新點擊「建立房間」', 'red');
                     } else {
-                        setOnlineStatus('❌ 建立房間失敗，請稍後再試', 'red');
+                        setOnlineStatus(`❌ 建立房間失敗（${err ? err.type : '未知錯誤'}），請重試`, 'red');
                     }
                 });
             } catch (e) {
-                setOnlineStatus('❌ 無法啟動連線，請在 HTTPS 網址開啟', 'red');
+                setOnlineStatus('❌ 無法啟動連線，請用 Chrome / Safari 開啟', 'red');
             }
         }
 
@@ -866,30 +940,50 @@
             cleanupPeer(false);
             net.mode = 'guest';
             net.roomCode = raw;
-            setOnlineStatus(`⏳ 正在連線至房間 ${raw}...`, 'cyan');
+            setOnlineStatus(`⏳ 正在搜尋房間 ${raw}...`, 'cyan');
 
             try {
-                const peer = new Peer({ debug: 0 });
+                const peer = new Peer(PEER_OPTIONS);
                 net.peer = peer;
 
+                // 12 秒連線逾時保護，避免無限卡在「正在連線」
+                net.connectTimeout = setTimeout(() => {
+                    if (net.mode === 'guest' && !net.connected) {
+                        setOnlineStatus('⏱️ 連線逾時！請確認：(1) 房主畫面保持開啟未跳離 (2) 若用行動網路被擋，請改連同一個 Wi-Fi 或交換建房', 'amber');
+                        cleanupPeer(true);
+                    }
+                }, 12000);
+
                 peer.on('open', () => {
+                    setOnlineStatus(`⏳ 已找到信令，正在連入房間 ${raw}...`, 'cyan');
                     const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
                     bindConnectionEvents(conn);
                 });
 
                 peer.on('error', (err) => {
+                    clearConnectTimeout();
                     if (err && err.type === 'peer-unavailable') {
-                        setOnlineStatus(`❌ 找不到房間 ${raw}，請確認房號是否正確`, 'red');
+                        setOnlineStatus(`❌ 找不到房間 ${raw}（房主可能跳離畫面導致房間休眠，請房主重新建房）`, 'red');
                     } else {
-                        setOnlineStatus('❌ 無法連線至房間，請重試', 'red');
+                        setOnlineStatus(`❌ 連線失敗（${err ? err.type : '網路限制'}），請確認兩人皆使用 Chrome/Safari`, 'red');
                     }
                     cleanupPeer(true);
                 });
             } catch (e) {
-                setOnlineStatus('❌ 無法啟動連線，請在 HTTPS 網址開啟', 'red');
+                setOnlineStatus('❌ 無法啟動連線，請用 Chrome / Safari 開啟', 'red');
                 cleanupPeer(true);
             }
         }
+
+        // 手機切去 LINE 傳房號再切回來時，自動喚醒房主連線
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && net.mode === 'host' && !net.connected && net.peer && !net.peer.destroyed) {
+                if (net.peer.disconnected) {
+                    setOnlineStatus('🔄 切回畫面，正在恢復房間連線...', 'amber');
+                    try { net.peer.reconnect(); } catch (e) {}
+                }
+            }
+        });
 
         function packRunnerState(r) {
             return {
@@ -1233,7 +1327,6 @@
                     );
                 }
 
-                // 檢查是否提前鎖定勝局或進入驟死賽
                 const roundsLeft = REGULAR_ROUNDS - match.round;
                 const pScore = match.scores.player;
                 const aScore = match.scores.ai;
@@ -1265,7 +1358,6 @@
                         return;
                     }
 
-                    // 勝者留場防守且最大體力 -15% (最低 55%)；敗方換下一號隊員並重置 100%
                     match.round += 1;
                     match.evaderId = winnerId;
                     match.chaserId = loserId;
@@ -1360,7 +1452,6 @@
             ui.playerRosterRow.innerHTML = buildRow('player', pActive);
             ui.aiRosterRow.innerHTML = buildRow('ai', aActive);
 
-            // 動態計算 1:1 SVG 座標，讓細箭頭不變形
             const rect = ui.matchupSvgWrap.getBoundingClientRect();
             const w = Math.max(240, Math.round(rect.width) || 500);
             const h = Math.max(48, Math.round(rect.height) || 56);
@@ -1392,12 +1483,11 @@
                 const idx = pairCounts[key] || 0;
                 pairCounts[key] = idx + 1;
 
-                const x1 = chaserId === 'player' ? colX(chaserNum) : colX(chaserNum);
+                const x1 = colX(chaserNum);
                 const y1 = chaserId === 'player' ? topY : botY;
-                const x2 = evaderId === 'player' ? colX(evaderNum) : colX(evaderNum);
+                const x2 = colX(evaderNum);
                 const y2 = evaderId === 'player' ? topY : botY;
 
-                // 同組合多次對決時，以微弧錯開避免重疊
                 const offsetDir = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 18;
                 const cx = (x1 + x2) / 2 + offsetDir;
                 const cy = (y1 + y2) / 2;
@@ -1419,7 +1509,6 @@
                 }
             };
 
-            // 歷史對戰箭頭
             for (const item of match.history) {
                 const isCyanWin = item.winnerId === 'player';
                 drawArrow(
@@ -1434,7 +1523,6 @@
                 );
             }
 
-            // 當局進行中白箭頭
             if (inPlay) {
                 drawArrow(
                     match.chaserId,
@@ -1491,7 +1579,6 @@
 
             const isEvader = match.evaderId === runner.id;
 
-            // 1. 優先檢查：靠近矮牆 → 翻越 (消耗 18 體力)
             const wall = findNearbyLowWall(runner, 18);
             if (wall && runner.stamina >= 18) {
                 const cx = wall.x + wall.w / 2;
@@ -1500,11 +1587,9 @@
                 let endY = runner.y;
 
                 if (wall.w >= wall.h) {
-                    // 水平矮牆：跨過 Y 軸
                     endY = runner.y < cy ? (wall.y + wall.h + PLAYER_RADIUS + 6) : (wall.y - PLAYER_RADIUS - 6);
                     endX = clamp(runner.x, wall.x - 4, wall.x + wall.w + 4);
                 } else {
-                    // 垂直矮牆：跨過 X 軸
                     endX = runner.x < cx ? (wall.x + wall.w + PLAYER_RADIUS + 6) : (wall.x - PLAYER_RADIUS - 6);
                     endY = clamp(runner.y, wall.y - 4, wall.y + wall.h + 4);
                 }
@@ -1525,7 +1610,6 @@
                 return;
             }
 
-            // 2. 次要檢查：靠近鑽行架 → 滑鏟免減速 (消耗 10 體力)
             if (isNearBar(runner, 16) && runner.stamina >= 10) {
                 runner.stamina = Math.max(0, runner.stamina - 10);
                 runner.regenDelay = 0.5;
@@ -1537,7 +1621,6 @@
                 return;
             }
 
-            // 3. 空地專屬技能：防守方「急停變向」 / 攻擊方「撲抓」
             let dirX = inputDx;
             let dirY = inputDy;
             const mag = Math.hypot(dirX, dirY);
@@ -1579,7 +1662,7 @@
         }
 
         // ==========================================
-        // 9. 物理移動與碰撞解決 (無踩線判負，實體邊界牆)
+        // 9. 物理移動與碰撞解決
         // ==========================================
         function resolveArenaAndObstacles(runner, ignoreLowWalls) {
             runner.x = clamp(runner.x, BOUND_MARGIN + PLAYER_RADIUS, ARENA_SIZE - BOUND_MARGIN - PLAYER_RADIUS);
@@ -1594,7 +1677,6 @@
                     if (circleRectIntersect(runner.x, runner.y, PLAYER_RADIUS, ob)) {
                         const dot = runner.vx * ob.dirX + runner.vy * ob.dirY;
                         if (dot < -10) {
-                            // 禁止逆爬斜坡
                             pushOutOfRect(runner, ob);
                         } else if (dot > 15) {
                             runner.rampBoostTimer = 0.35;
@@ -1605,14 +1687,12 @@
         }
 
         function moveRunner(runner, input, dt) {
-            // 計時器遞減
             if (runner.exhaustedTimer > 0) runner.exhaustedTimer = Math.max(0, runner.exhaustedTimer - dt);
             if (runner.slideTimer > 0) runner.slideTimer = Math.max(0, runner.slideTimer - dt);
             if (runner.jukeCooldown > 0) runner.jukeCooldown = Math.max(0, runner.jukeCooldown - dt);
             if (runner.rampBoostTimer > 0) runner.rampBoostTimer = Math.max(0, runner.rampBoostTimer - dt);
             if (runner.regenDelay > 0) runner.regenDelay = Math.max(0, runner.regenDelay - dt);
 
-            // 1. 翻越矮牆插值位移
             if (runner.vaultTimer > 0) {
                 runner.vaultTimer = Math.max(0, runner.vaultTimer - dt);
                 const t = 1 - (runner.vaultTimer / runner.vaultDuration);
@@ -1623,7 +1703,6 @@
                 return;
             }
 
-            // 2. 撲抓突進與撲空硬直
             if (runner.lungeTimer > 0) {
                 runner.lungeTimer = Math.max(0, runner.lungeTimer - dt);
                 const lungeSpeed = 350;
@@ -1639,7 +1718,6 @@
                 return;
             }
 
-            // 3. 急停變向突進
             if (runner.jukeTimer > 0) {
                 runner.jukeTimer = Math.max(0, runner.jukeTimer - dt);
                 const jukeSpeed = 330;
@@ -1652,7 +1730,6 @@
                 return;
             }
 
-            // 4. 一般移動與衝刺計算
             const isChaser = match.chaserId === runner.id;
             const cfg = AI_CONFIG[match.difficulty];
             let baseSpeed = 166;
@@ -1690,7 +1767,6 @@
             }
             if (runner.rampBoostTimer > 0) speedMul *= 1.25;
 
-            // 鑽行架減速 (滑鏟時免減速)
             if (runner.slideTimer <= 0) {
                 for (const ob of OBSTACLES) {
                     if (ob.type === 'bar' && circleRectIntersect(runner.x, runner.y, PLAYER_RADIUS, ob)) {
@@ -1721,7 +1797,7 @@
         }
 
         // ==========================================
-        // 10. 雙向平衡 AI (追逐慣性 + 16 方向 Context Steering 逃跑)
+        // 10. 雙向平衡 AI
         // ==========================================
         function updateAI(dt) {
             const ai = runners.ai;
@@ -1735,14 +1811,11 @@
                 if (Math.random() < 0.25) aiBrain.wanderBias *= -1;
             }
 
-            // --- A. AI 當攻擊方 (追逐者) ---
             if (match.chaserId === 'ai') {
-                // 輕度預判玩家走位
                 const leadTime = clamp(dToTarget / 340, 0, 0.28);
                 const aimX = clamp(target.x + target.vx * leadTime, BOUND_MARGIN + 20, ARENA_SIZE - BOUND_MARGIN - 20);
                 const aimY = clamp(target.y + target.vy * leadTime, BOUND_MARGIN + 20, ARENA_SIZE - BOUND_MARGIN - 20);
 
-                // 16 方向尋路：偏向目標但避開正前方實心牆
                 let bestAngle = Math.atan2(aimY - ai.y, aimX - ai.x);
                 let bestScore = -999;
                 const directAngle = bestAngle;
@@ -1760,18 +1833,14 @@
                     }
                 }
 
-                // 轉向慣性：讓玩家能透過急轉彎甩開 AI
                 let angleDiff = Math.atan2(Math.sin(bestAngle - aiBrain.curAngle), Math.cos(bestAngle - aiBrain.curAngle));
                 const maxStep = cfg.turnRate * dt;
                 aiBrain.curAngle += clamp(angleDiff, -maxStep, maxStep);
 
                 const dx = Math.cos(aiBrain.curAngle);
                 const dy = Math.sin(aiBrain.curAngle);
-
-                // 體力控管：保留 28 以上才衝刺
                 const sprint = dToTarget > 55 && ai.stamina > 28 && ai.exhaustedTimer <= 0;
 
-                // 靠近矮牆/鑽行架時視距離翻越或滑鏟
                 if (dToTarget > 75 && ai.stamina > 38) {
                     if (findNearbyLowWall(ai, 14) && Math.random() < 0.08) {
                         triggerContextAction(ai, dx, dy);
@@ -1780,7 +1849,6 @@
                     }
                 }
 
-                // 撲抓判定 (含瞄準誤差)
                 if (dToTarget < 78 && dToTarget > 34 && ai.stamina >= 25 && ai.lungeRecoverTimer <= 0) {
                     if (Math.random() < cfg.lungeProb * dt * 8) {
                         const err = (Math.random() - 0.5) * 2 * cfg.lungeErr;
@@ -1792,7 +1860,6 @@
                 return { dx, dy, sprint };
             }
 
-            // --- B. AI 當防守方 (逃跑者：16 方向 Context Steering) ---
             let bestAngle = aiBrain.curAngle;
             let bestScore = -9999;
 
@@ -1806,12 +1873,9 @@
                 const probe2Y = ai.y + vy * 76;
 
                 let score = 0;
-
-                // 1. 遠離追逐者
                 const futureDist = dist(probe2X, probe2Y, target.x, target.y);
                 score += (futureDist - dToTarget) * 0.055;
 
-                // 2. 避開四個死角與緊貼邊界
                 const marginDist = Math.min(
                     probe2X - BOUND_MARGIN,
                     ARENA_SIZE - BOUND_MARGIN - probe2X,
@@ -1822,11 +1886,9 @@
                 const distFromCenter = dist(probe2X, probe2Y, ARENA_SIZE / 2, ARENA_SIZE / 2);
                 if (distFromCenter > 220) score -= (distFromCenter - 220) * 0.035;
 
-                // 3. 避開前方實心障礙
                 if (!isPositionValid(probe1X, probe1Y, PLAYER_RADIUS + 3)) score -= 6.0;
                 if (!isPositionValid(probe2X, probe2Y, PLAYER_RADIUS + 2)) score -= 2.0;
 
-                // 4. 繞柱與斜坡加分
                 for (const ob of OBSTACLES) {
                     if (ob.type === 'high') {
                         const ocx = ob.x + ob.w / 2;
@@ -1841,7 +1903,6 @@
                     }
                 }
 
-                // 5. 保持些許慣性避免原地抖動
                 const diffCur = Math.atan2(Math.sin(ang - aiBrain.curAngle), Math.cos(ang - aiBrain.curAngle));
                 score += Math.cos(diffCur) * 0.65;
 
@@ -1856,18 +1917,14 @@
 
             const dx = Math.cos(aiBrain.curAngle);
             const dy = Math.sin(aiBrain.curAngle);
-
-            // 逃跑體力保留：低於 20 不衝刺避免力竭
             const sprint = dToTarget < 185 && ai.stamina > 22 && ai.exhaustedTimer <= 0;
 
-            // 危機時使用地形機關或急停變向閃避
             if (dToTarget < 125 && ai.stamina >= 22) {
                 if (findNearbyLowWall(ai, 16) && Math.random() < 0.16 * cfg.evadeSkill) {
                     triggerContextAction(ai, dx, dy);
                 } else if (isNearBar(ai, 14) && Math.random() < 0.22 * cfg.evadeSkill) {
                     triggerContextAction(ai, dx, dy);
                 } else if ((dToTarget < 72 || target.lungeTimer > 0) && ai.jukeCooldown <= 0 && Math.random() < 0.22 * cfg.evadeSkill) {
-                    // 朝垂直於追逐者的開闊側邊急停變向
                     const awayAng = Math.atan2(ai.y - target.y, ai.x - target.x);
                     const sideA = awayAng + Math.PI / 2;
                     const sideB = awayAng - Math.PI / 2;
@@ -1905,7 +1962,6 @@
         // 12. 主更新迴圈 (Update)
         // ==========================================
         function update(dt) {
-            // 粒子更新
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
                 p.x += p.vx * dt;
@@ -1918,7 +1974,6 @@
 
             if (match.state === 'idle' || match.state === 'matchEnd') return;
 
-            // === Guest 模式：傳送輸入給房主 + 平滑插值 ===
             if (net.mode === 'guest') {
                 const localInput = getPlayerInput();
                 net.syncAccum += dt;
@@ -1954,7 +2009,6 @@
                 return;
             }
 
-            // === 佈局階段 (3 秒) ===
             if (match.state === 'setup') {
                 match.setupTimer -= dt;
                 const sec = Math.ceil(match.setupTimer);
@@ -1999,7 +2053,6 @@
                 return;
             }
 
-            // === 追逐階段 ===
             if (match.state === 'chase') {
                 match.timer = Math.max(0, match.timer - dt);
 
@@ -2045,7 +2098,6 @@
                 return;
             }
 
-            // === 回合結算緩衝 ===
             if (match.state === 'roundEnd') {
                 match.roundEndTimer -= dt;
                 if (match.roundEndTimer <= 0 && match.pendingNext) {
@@ -2080,18 +2132,15 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
-            // 上、下邊牆標註
             ctx.fillText(labelText, ARENA_SIZE / 2, BOUND_MARGIN / 2 + 1);
             ctx.fillText(labelText, ARENA_SIZE / 2, ARENA_SIZE - BOUND_MARGIN / 2 + 1);
 
-            // 左邊牆標註
             ctx.save();
             ctx.translate(BOUND_MARGIN / 2, ARENA_SIZE / 2);
             ctx.rotate(-Math.PI / 2);
             ctx.fillText(labelText, 0, 1);
             ctx.restore();
 
-            // 右邊牆標註
             ctx.save();
             ctx.translate(ARENA_SIZE - BOUND_MARGIN / 2, ARENA_SIZE / 2);
             ctx.rotate(Math.PI / 2);
@@ -2119,7 +2168,6 @@
             }
             ctx.stroke();
 
-            // 攻擊方起跑板
             ctx.save();
             ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
@@ -2138,7 +2186,6 @@
             for (const ob of OBSTACLES) {
                 ctx.save();
                 if (ob.type === 'high') {
-                    // 高牆 / 實心柱：深灰框內畫醒目紅叉叉
                     ctx.fillStyle = '#1e293b';
                     ctx.strokeStyle = '#64748b';
                     ctx.lineWidth = 2.5;
@@ -2156,7 +2203,6 @@
                     ctx.lineTo(ob.x + pad, ob.y + ob.h - pad);
                     ctx.stroke();
                 } else if (ob.type === 'low') {
-                    // 矮牆 / 跨欄：實心灰白帶立體高光與陰影
                     const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x, ob.y + ob.h);
                     grad.addColorStop(0, '#f1f5f9');
                     grad.addColorStop(0.55, '#cbd5e1');
@@ -2172,7 +2218,6 @@
                     ctx.lineWidth = 1.5;
                     ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
                 } else if (ob.type === 'bar') {
-                    // 鑽行架：中空紅白菱格網 + 紅框 + 四角鉚釘
                     ctx.beginPath();
                     ctx.rect(ob.x, ob.y, ob.w, ob.h);
                     ctx.clip();
@@ -2214,7 +2259,6 @@
                         ctx.fill();
                     }
                 } else if (ob.type === 'ramp') {
-                    // 單向加速斜坡
                     const gx1 = ob.dirX > 0 ? ob.x : ob.x + ob.w;
                     const gx2 = ob.dirX > 0 ? ob.x + ob.w : ob.x;
                     const grad = ctx.createLinearGradient(gx1, ob.y, gx2, ob.y);
@@ -2242,7 +2286,6 @@
             const isChaser = match.chaserId === runner.id;
             const r = PLAYER_RADIUS;
 
-            // 殘影
             for (let i = 0; i < runner.trail.length; i++) {
                 const t = runner.trail[i];
                 const alpha = ((i + 1) / runner.trail.length) * 0.28;
@@ -2254,7 +2297,6 @@
             }
             ctx.globalAlpha = 1;
 
-            // 攻擊方抓取感應圈
             if (isChaser && match.state === 'chase') {
                 ctx.save();
                 ctx.strokeStyle = runner.lungeTimer > 0 ? 'rgba(251, 191, 36, 0.95)' : theme.glow;
@@ -2266,7 +2308,6 @@
                 ctx.restore();
             }
 
-            // 身體縮放（翻越略放大、滑鏟略縮小）
             const scale = runner.vaultTimer > 0 ? 1.24 : (runner.slideTimer > 0 ? 0.82 : 1.0);
             const drawR = r * scale;
 
@@ -2279,7 +2320,6 @@
             ctx.fill();
             ctx.restore();
 
-            // 外環與朝向指標
             ctx.strokeStyle = runner.lungeRecoverTimer > 0 ? '#ef4444' : '#ffffff';
             ctx.lineWidth = 2.2;
             ctx.beginPath();
@@ -2293,14 +2333,12 @@
             ctx.arc(tipX, tipY, 3.2, 0, Math.PI * 2);
             ctx.fill();
 
-            // 圓心隊員編號 (1~5)
             ctx.fillStyle = '#020617';
             ctx.font = '900 13px Inter, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(String(runner.memberNumber), runner.x, runner.y + 0.5);
 
-            // 角色腳下體力弧條
             const stamPct = clamp(runner.stamina / 100, 0, 1);
             ctx.strokeStyle = runner.exhaustedTimer > 0 ? '#ef4444' : theme.light;
             ctx.lineWidth = 2.5;
@@ -2308,7 +2346,6 @@
             ctx.arc(runner.x, runner.y, drawR + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * stamPct);
             ctx.stroke();
 
-            // 頭頂標籤 (你 #1 / AI #1 / 對手 #1)
             const tagText = `${getTeamLabel(runner.id)} #${runner.memberNumber}`;
             ctx.fillStyle = theme.light;
             ctx.font = 'bold 10px "Noto Sans TC", Inter, sans-serif';
@@ -2321,7 +2358,6 @@
             drawFloorGrid();
             drawObstacles();
 
-            // 粒子特效
             for (const p of particles) {
                 ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
                 ctx.fillStyle = p.color;
@@ -2334,7 +2370,6 @@
             drawRunner(runners.player);
             drawRunner(runners.ai);
 
-            // 佈局階段中央大倒數
             if (match.state === 'setup') {
                 const countNum = Math.max(1, Math.ceil(match.setupTimer));
                 ctx.save();
@@ -2452,6 +2487,23 @@
             }
         }
 
+        function copyTextToClipboard(text, btnEl, defaultLabel) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            } else {
+                const tmp = document.createElement('textarea');
+                tmp.value = text;
+                tmp.style.position = 'fixed';
+                tmp.style.opacity = '0';
+                document.body.appendChild(tmp);
+                tmp.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(tmp);
+            }
+            btnEl.textContent = '✅ 已複製';
+            setTimeout(() => { btnEl.textContent = defaultLabel; }, 1500);
+        }
+
         // ==========================================
         // 15. 事件監聽 (鍵盤 / 畫布點選 / 手機觸控 / 連線大廳)
         // ==========================================
@@ -2489,7 +2541,6 @@
             }
         });
 
-        // 虛擬搖桿多點觸控
         function updateJoystickFromPoint(clientX, clientY) {
             const rect = ui.joystickBase.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
@@ -2535,7 +2586,6 @@
             if (e.pointerId === touchState.joyPointerId) resetJoystick();
         });
 
-        // 衝刺鍵
         ui.touchSprintBtn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             sfx.init();
@@ -2550,7 +2600,6 @@
         ui.touchSprintBtn.addEventListener('pointercancel', releaseSprint);
         ui.touchSprintBtn.addEventListener('pointerleave', releaseSprint);
 
-        // 情境動作鍵
         ui.touchActionBtn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             sfx.init();
@@ -2561,7 +2610,6 @@
         ui.touchActionBtn.addEventListener('pointerup', releaseAction);
         ui.touchActionBtn.addEventListener('pointercancel', releaseAction);
 
-        // 大廳分頁切換
         function switchLobbyTab(tab) {
             const isOnline = tab === 'online';
             ui.aiModePanel.classList.toggle('hidden', isOnline);
@@ -2585,16 +2633,14 @@
 
         ui.copyRoomBtn.addEventListener('click', () => {
             if (!net.roomCode) return;
-            const tmp = document.createElement('textarea');
-            tmp.value = net.roomCode;
-            tmp.style.position = 'fixed';
-            tmp.style.opacity = '0';
-            document.body.appendChild(tmp);
-            tmp.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(tmp);
-            ui.copyRoomBtn.textContent = '✅ 已複製';
-            setTimeout(() => { ui.copyRoomBtn.textContent = '📋 複製'; }, 1500);
+            copyTextToClipboard(net.roomCode, ui.copyRoomBtn, '📋 複製房號');
+        });
+
+        ui.copyLinkBtn.addEventListener('click', () => {
+            if (!net.roomCode) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', net.roomCode);
+            copyTextToClipboard(url.toString(), ui.copyLinkBtn, '🔗 複製連結');
         });
 
         ui.leaveRoomBtn.addEventListener('click', () => {
@@ -2630,7 +2676,6 @@
             }
         });
 
-        // AI 難度切換
         document.querySelectorAll('.diff-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 match.difficulty = btn.dataset.diff;
@@ -2643,7 +2688,6 @@
             });
         });
 
-        // 觸控開關 & 音效開關
         ui.touchToggleBtn.addEventListener('click', () => {
             touchState.visible = !touchState.visible;
             ui.touchControlsPanel.classList.toggle('hidden', !touchState.visible);
@@ -2679,6 +2723,21 @@
                 CHASER_PLATE.y + CHASER_PLATE.h / 2,
                 0
             );
+
+            // 偵測是否為 LINE / FB / IG 內建瀏覽器
+            if (/Line|FBAN|FBAV|Instagram/i.test(navigator.userAgent || '')) {
+                ui.inAppBrowserWarn.classList.remove('hidden');
+            }
+
+            // 若透過邀請連結 (?room=1234) 開啟，自動切換到連線頁並預填房號
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
+            if (roomParam.length === 4) {
+                switchLobbyTab('online');
+                ui.joinCodeInput.value = roomParam;
+                setOnlineStatus(`已自動帶入房號 ${roomParam}，請直接點擊「加入」！`, 'cyan');
+            }
+
             updateTeamLabelsUI();
             updateHUD();
             renderMatchupBoard();
